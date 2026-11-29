@@ -545,16 +545,29 @@ local function listResourceChapters(request)
 end
 
 return {
-    kind = "resource", apiVersion = 1,
-    manifest = { name = "奇书网", package = "com.meinil.lime.ai.qishuxia", version = "0.0.4", author = "ai", description = "奇书网 - 好看的小说大全免费在线阅读和 txt 下载", homepage = "https://www.qishuxia.com", logo = "https://www.qishuxia.com/favicon.ico" },
+    kind = "resource",
+    apiVersion = 1,
+    manifest = {
+        name = "奇书网",
+        package = "com.lime.ai.qishuxia",
+        version = "0.1.0",
+        author = "ai",
+        description = "奇书网 - 好看的小说大全免费在线阅读和 txt 下载",
+        homepage = "https://www.qishuxia.com",
+        logo = "https://www.qishuxia.com/favicon.ico",
+    },
     requires = { "crypto", "dom", "http", "log", "time" },
 
     capabilities = {
         content = "novel",
-        search = searchResources, resourceInfo = describeResource,
-        chapterList = listResourceChapters, chapterContent = chapterContent,
+        search = searchResources,
+        resourceInfo = describeResource,
+        chapterList = listResourceChapters,
+        chapterContent = chapterContent,
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
-    hooks = { test = test },
+    hooks = {
+        test = test,
+    },
 }

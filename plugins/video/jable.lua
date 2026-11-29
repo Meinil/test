@@ -498,8 +498,8 @@ return {
     apiVersion = 1,
     manifest = {
         name = "Jable TV",
-        package = "com.meinil.lime.video.jable",
-        version = "0.0.2",
+        package = "com.lime.ai.jable",
+        version = "0.1.0",
         author = "ai",
         description = "Jable.TV | 免費高清AV在線看 | J片 AV看到飽",
         homepage = "https://jable.tv",

@@ -735,8 +735,8 @@ return {
     apiVersion = 1,
     manifest = {
         name = "Picacg",
-        package = "com.meinil.lime.ai.picacg",
-        version = "0.0.2",
+        package = "com.lime.ai.picacg",
+        version = "0.1.0",
         author = "ai",
         description = "Picacg 漫画源,支持登录、搜索、发现、详情、章节与图片阅读。",
         homepage = "https://www.bikamanhua.com.cn",
@@ -746,13 +746,18 @@ return {
 
     capabilities = {
         content = "comic",
-        search = searchResources, resourceInfo = describeResource,
-        chapterList = listResourceChapters, chapterContent = chapterContent,
+        search = searchResources,
+        resourceInfo = describeResource,
+        chapterList = listResourceChapters,
+        chapterContent = chapterContent,
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
     hooks = {
-        settings = { list = settings, action = invokeSettings },
+        settings = {
+            list = settings,
+            action = invokeSettings,
+        },
         test = test,
     },
 }

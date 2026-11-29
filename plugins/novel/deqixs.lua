@@ -755,16 +755,29 @@ local function listResourceChapters(request)
 end
 
 return {
-    kind = "resource", apiVersion = 1,
-    manifest = { name = "得奇小说网", package = "com.meinil.lime.ai.deqixs", version = "0.0.1", author = "ai", description = "得奇小说网", homepage = BASE, logo = BASE .. "/favicon.ico" },
+    kind = "resource",
+    apiVersion = 1,
+    manifest = {
+        name = "得奇小说网",
+        package = "com.lime.ai.deqixs",
+        version = "0.1.0",
+        author = "ai",
+        description = "得奇小说网",
+        homepage = BASE,
+        logo = BASE .. "/favicon.ico",
+    },
     requires = { "crypto", "dom", "http", "json", "log", "time" },
 
     capabilities = {
         content = "novel",
-        search = searchResources, resourceInfo = describeResource,
-        chapterList = listResourceChapters, chapterContent = chapterContent,
+        search = searchResources,
+        resourceInfo = describeResource,
+        chapterList = listResourceChapters,
+        chapterContent = chapterContent,
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
-    hooks = { test = test },
+    hooks = {
+        test = test,
+    },
 }

@@ -613,8 +613,8 @@ return {
     apiVersion = 1,
     manifest = {
         name = "japaneseasmr",
-        package = "com.example.japaneseasmr.lime",
-        version = "0.0.2",
+        package = "com.lime.ai.japaneseasmr",
+        version = "0.1.0",
         author = "ai",
         description = "japaneseasmr",
         homepage = "https://japaneseasmr.com",
@@ -624,8 +624,10 @@ return {
 
     capabilities = {
         content = "audio",
-        search = searchResources, resourceInfo = describeResource,
-        chapterList = listResourceChapters, chapterContent = chapterContent,
+        search = searchResources,
+        resourceInfo = describeResource,
+        chapterList = listResourceChapters,
+        chapterContent = chapterContent,
         explore = browseResources,
         exploreSchema = exploreSchema,
     },

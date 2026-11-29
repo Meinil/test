@@ -307,8 +307,8 @@ return {
     apiVersion = 1,
     manifest = {
         name = "小秋音乐",
-        package = "com.huibq.xiaoqiu.lime",
-        version = "0.0.1",
+        package = "com.lime.ai.xiaoqiu",
+        version = "0.1.0",
         author = "ai",
         description = "参考 MusicFree 小秋音源接口适配,单曲映射为单章节音频资源",
     },
@@ -316,8 +316,12 @@ return {
 
     capabilities = {
         content = "audio",
-        search = searchResources, resourceInfo = describeResource,
-        chapterList = listResourceChapters, chapterContent = chapterContent,
+        search = searchResources,
+        resourceInfo = describeResource,
+        chapterList = listResourceChapters,
+        chapterContent = chapterContent,
     },
-    hooks = { test = test },
+    hooks = {
+        test = test,
+    },
 }

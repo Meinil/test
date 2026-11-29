@@ -1,48 +1,53 @@
 {
   "name": "Lime 测试插件",
   "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/src-tauri/icons/icon.png",
-  "version": "0.0.8",
+  "version": "0.1.0",
   "kind": "plugin",
   "entries": [
     {
       "name": "小秋音乐",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/audio/xiaoqiu.lua",
-      "hash": "7004b2c09642eae63b503bda576417f6d517b9c513b6607a7bc5c654bcbb7870"
+      "hash": "ac6a0783164622d7261cb1162c32d96fcddd964c8dd44ae60a27cd7098d562be"
     },
     {
       "name": "japaneseasmr",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/audio/japaneseasmr.lua",
-      "hash": "740689a6c4b333cd300ef83cd00ba49be519036292d26833846424227168b749"
+      "hash": "1aab0664c496698c8175717a61cfa606dc4bab38743a5cf1034042b4cd40bc3c"
     },
     {
       "name": "Picacg",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/comic/picacg.lua",
-      "hash": "84fccffcbe30b7eace721638c25cbb67811f08c87831db4fdff0b39ca03e83f0"
+      "hash": "f3ab805806c7444ff167adac9a8feac534485512a85bb2e9fc4d0b7c4de2ccfd"
     },
     {
       "name": "爱丽丝书屋",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/alicesw.lua",
-      "hash": "25be7fd114702307d1eff180a2051b153e3204a74613474669747621978666af"
+      "hash": "4d2191d1a0e7a8bb07f68a11ab2581028253f16a96281e9e2dd0154b1079b308"
     },
     {
       "name": "得奇小说网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/deqixs.lua",
-      "hash": "e9f9ffabcfbf1af1536c26028b29d9fa14da60d6ffe107243b7e88441442642a"
+      "hash": "eee5a2c0034c8f917c53dbbec79673e6b6866d25480a2a6402b69f61add6808c"
     },
     {
       "name": "奇书网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/qishuxia.lua",
-      "hash": "b048f2f2152eb6fd5ba5c46418225c6ba85ee17c23d7649d3a01c9179465cc9b"
+      "hash": "e808959c8051cd56f4fe6ce33d1f0d290924b4d66fd51d61f27888d441463593"
     },
     {
       "name": "布布影视",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/video/bbys.lua",
-      "hash": "e81c98d65b863d2a974fed2e373696d05c1e1d6d75ec66d60c48c3ecc7579e78"
+      "hash": "6a6483f0843cdc702e2c8f0f82db87c14fdd4db444d5defc0f784fe109ed8c94"
     },
     {
       "name": "Jable TV",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/video/jable.lua",
-      "hash": "6099ece216990d2cc85939bb18680992897f241ab5241895ae63aa69ff83853d"
+      "hash": "bfe46c53053aa2d5bec7de9c176cef8d4816001d2af8a4b2f62bfe861ad94d90"
+    },
+    {
+      "name": "Edge朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/edge-read-aloud.lua",
+      "hash": "cf21e041440806ca87347c0cd53781af482374c4f3716dff0bad81ff2a66b1ab"
     }
   ]
 }

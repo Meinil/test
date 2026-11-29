@@ -650,14 +650,32 @@ local function test()
 end
 
 return {
-    kind = "resource", apiVersion = 1,
-    manifest = { name = "爱丽丝书屋", package = "com.meinil.lime.ai.alicesw", version = "0.1.4", author = "ai", description = "国内发布页：https://www.asw2.cc/", homepage = SITES[1] },
+    kind = "resource",
+    apiVersion = 1,
+    manifest = {
+        name = "爱丽丝书屋",
+        package = "com.lime.ai.alicesw",
+        version = "0.1.0",
+        author = "ai",
+        description = "国内发布页：https://www.asw2.cc/",
+        homepage = SITES[1],
+    },
     requires = { "browser", "crypto", "dom", "http", "json", "storage", "time" },
+
     capabilities = {
         content = "novel",
-        search = search, resourceInfo = resourceInfo,
-        chapterList = chapterList, chapterContent = chapterContent,
-        explore = browse, exploreSchema = exploreSchema,
+        search = search,
+        resourceInfo = resourceInfo,
+        chapterList = chapterList,
+        chapterContent = chapterContent,
+        explore = browse,
+        exploreSchema = exploreSchema,
     },
-    hooks = { test = test, settings = { list = settings, action = saveSite } },
+    hooks = {
+        settings = {
+            list = settings,
+            action = saveSite,
+        },
+        test = test,
+    },
 }

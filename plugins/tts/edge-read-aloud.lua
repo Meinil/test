@@ -249,8 +249,8 @@ local function header_value(headers, name)
 end
 
 local function synthesize_part(socket, request, text, date, remaining)
-    local rate = math.floor(((request.rate or 1) - 1) * 100 + 0.5)
-    local pitch = math.floor(((request.pitch or 1) - 1) * 100 + 0.5)
+    -- Lua TTS 不接收语速和音调，固定使用服务默认值。
+    local rate, pitch = 0, 0
     local ssml = string.format(
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="%s"><voice name="%s"><prosody rate="%+d%%" pitch="%+dHz">%s</prosody></voice></speak>',
         escape(request.language), escape(request.voiceId), rate, pitch, text)
@@ -344,10 +344,6 @@ return {
     capabilities = {
         voices = voices,
         synthesize = synthesize,
-        options = {
-            rate = { min = 0.5, max = 2, default = 1 },
-            pitch = { min = 0.5, max = 2, default = 1 },
-        },
     },
     hooks = {
         test = test,

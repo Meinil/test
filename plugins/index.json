@@ -1,5 +1,5 @@
 {
-  "name": "Lime 测试插件",
+  "name": "Lime插件",
   "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/src-tauri/icons/icon.png",
   "version": "0.1.0",
   "kind": "plugin",
@@ -47,7 +47,32 @@
     {
       "name": "Edge朗读",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/edge-read-aloud.lua",
-      "hash": "cf21e041440806ca87347c0cd53781af482374c4f3716dff0bad81ff2a66b1ab"
+      "hash": "800a5c5d59c16d4ffefa6c0fe7e0b961e91d25933ba4a5d146892d831c4a39a1"
+    },
+    {
+      "name": "思必驰朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/aispeech.lua",
+      "hash": "707c527d2219cacceadeb2b5d8039eaec4a358faebf1194487a2fc63a25c1137"
+    },
+    {
+      "name": "Google翻译",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/google-translate.lua",
+      "hash": "cbdc14f427762d234ae0eda4d93cdff85b7cfb41c6c55311fc67f0c6f682a077"
+    },
+    {
+      "name": "Gemini朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/gemini-tts.lua",
+      "hash": "58a67e1aeff452d8b1505fba6d47dafa80f8abf57912c865b31a6fb9b8ea3c68"
+    },
+    {
+      "name": "火山翻译朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/volc-translate.lua",
+      "hash": "3fe5b8545982f5e628a03b3a1bb51c2a5adcbd3a3bc9ed83f198309b31475f7b"
+    },
+    {
+      "name": "WebDAV",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/storage/webdav.lua",
+      "hash": "c0128c533ec2115cd76f1bf6c95f92a8930fa23ea1a92242529e1ea7d837a9f2"
     }
   ]
 }

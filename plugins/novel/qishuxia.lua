@@ -29,15 +29,14 @@ local CATEGORIES = {
     { field = "nvshengxiaoshuo",   label = "女生频道" },
 }
 
--- 章节正文清理:服务端嵌入的固定格式噪声
--- (Lua 模式下 `[^%s]+` 表示非空白;`[^\n]*` 表示行内任意字符)
+-- 章节正文清理:服务端嵌入的固定格式噪声(Rust regex 语法)
 local CONTENT_NOISE_PATTERNS = {
-    "记住网站域名www[^%s]+com",
-    "天才一秒记住[^%s]+最快更新",
-    "本章未开[^\n]*",
-    "本章未完[^\n]*",
-    "请收藏[^\n]*",
-    "章节报错[^\n]*",
+    "记住网站域名www\\S+com",
+    "天才一秒记住\\S+最快更新",
+    "本章未开[^\\n]*",
+    "本章未完[^\\n]*",
+    "请收藏[^\\n]*",
+    "章节报错[^\\n]*",
 }
 
 -- 章节列表过滤:跨域且非 /book/ 路径的链接视为非章节(参考 JS 原逻辑)
@@ -144,7 +143,7 @@ end
 local function stripContentNoise(s)
     if not s or s == "" then return s end
     for _, pat in ipairs(CONTENT_NOISE_PATTERNS) do
-        s = s:gsub(pat, "")
+        s = lime.text.regexReplace(s, pat, "")
     end
     return s
 end
@@ -157,18 +156,18 @@ end
 local function cleanChapterContent(html)
     if not html or html == "" then return "" end
     local s = html
-    s = s:gsub("<br ?/?>", "\n")
-    s = s:gsub("<[^>]+>", "")
-    s = s:gsub("&emsp;", "    ")
-    s = s:gsub("&nbsp;", " ")
-    s = s:gsub("&amp;", "&")
-    s = s:gsub("&lt;", "<")
-    s = s:gsub("&gt;", ">")
-    s = s:gsub("&quot;", '"')
-    s = s:gsub("&#39;", "'")
+    s = lime.text.regexReplace(s, "<br ?/?>", "\n")
+    s = lime.text.regexReplace(s, "<[^>]+>", "")
+    s = lime.text.replace(s, "&emsp;", "    ")
+    s = lime.text.replace(s, "&nbsp;", " ")
+    s = lime.text.replace(s, "&amp;", "&")
+    s = lime.text.replace(s, "&lt;", "<")
+    s = lime.text.replace(s, "&gt;", ">")
+    s = lime.text.replace(s, "&quot;", '"')
+    s = lime.text.replace(s, "&#39;", "'")
     s = stripContentNoise(s)
     -- 折叠 3 个以上连续换行为 2 个
-    s = s:gsub("\n{3,}", "\n\n")
+    s = lime.text.regexReplace(s, "\n{3,}", "\n\n")
     return s
 end
 
@@ -178,7 +177,8 @@ end
 local function splitParagraphs(text)
     local out = {}
     if not text or text == "" then return out end
-    for para in text:gmatch("[^\r\n]+") do
+    local normalized = lime.text.replace(lime.text.replace(text, "\r\n", "\n"), "\r", "\n")
+    for _, para in ipairs(lime.text.split(normalized, "\n")) do
         para = trim(para)
         if para ~= "" then
             out[#out + 1] = para
@@ -556,7 +556,7 @@ return {
         homepage = "https://www.qishuxia.com",
         logo = "https://www.qishuxia.com/favicon.ico",
     },
-    requires = { "crypto", "dom", "http", "log", "time" },
+    requires = { "crypto", "dom", "http", "log", "text", "time" },
 
     capabilities = {
         content = "novel",

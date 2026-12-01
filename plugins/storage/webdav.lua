@@ -317,7 +317,6 @@ local function settings()
         actions = {
             {field = "test", action = "test", label = "测试连接"},
             {field = "save", action = "save", label = "保存"},
-            {field = "mkdir", action = "createDirectory", label = "创建目录并保存"},
         },
     }}
 end
@@ -334,18 +333,23 @@ local function settings_action(operation)
     local config, message = connection(args)
     if not config then return {ok = false, message = message} end
     local transport, url = operation.transfer, directory_url(config)
-    if not resolve_directory(transport, config, url) then
-        if operation.action ~= "createDirectory" then
-            return {ok = false, message = "备份目录不存在。确认后可选择「创建目录并保存」。"}
-        end
-        create_directory(transport, config)
-    end
-    local permissions = access(transport, config, url)
+    -- 测试连接不写入远端；目录缺失只提示，留待保存时创建。
     if operation.action == "test" then
+        if not resolve_directory(transport, config, url) then
+            return {ok = true, persist = false, close = false,
+                message = "连接成功，目录尚不存在，保存时会自动创建"}
+        end
+        local permissions = access(transport, config, url)
         return {ok = true, persist = false, close = false,
             message = permissions.canWrite and "连接成功，可读写" or "连接成功，目录只读"}
     end
-    return {ok = true, close = true, message = "WebDAV 连接已保存",
+    local created = not resolve_directory(transport, config, url)
+    if created then create_directory(transport, config) end
+    -- 保存前探测目标目录，确认已可读写并清理探测对象。
+    access(transport, config, url)
+    return {ok = true, close = true,
+        message = created and ("WebDAV 连接已保存，已创建备份目录 " .. config.directory)
+            or "WebDAV 连接已保存",
         backupConnection = {username = config.username, location = config.directory}}
 end
 
@@ -354,7 +358,7 @@ return {
     manifest = {
         name = "WebDAV",
         package = "lime.storage.webdav",
-        version = "1.0.0",
+        version = "1.0.1",
         description = "将 Lime 的 ZIP 快照保存到 WebDAV 目录。",
         logo = "http://www.webdav.org/images/webdav-logo.jpg"
     },

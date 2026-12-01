@@ -2,6 +2,7 @@
 -- 配置
 -- =====================================================================
 local BASE = "https://www.deqixss.com"
+local PURIFICATION_KEY = "chapter:purification"
 -- 东八区(秒),与 alicesw.lua 一致
 local TZ_OFFSET = 8 * 60 * 60
 
@@ -16,6 +17,22 @@ local BROWSER_HEADERS = {
     ["Accept-Encoding"] = "gzip, deflate, br",
     ["sec-ch-ua"] = '"Microsoft Edge";v="149", "Chromium";v="149", "Not)A;Brand";v="24"',
     ["sec-ch-ua-platform"] = '"macOS"',
+}
+
+-- 普通页面导航共用头,避免各页面重复维护同一份浏览器请求头。
+local NAVIGATION_HEADERS = {
+    ["User-Agent"] = BROWSER_HEADERS["User-Agent"],
+    ["Accept-Language"] = BROWSER_HEADERS["Accept-Language"],
+    ["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+    ["Accept-Encoding"] = BROWSER_HEADERS["Accept-Encoding"],
+    ["sec-ch-ua"] = BROWSER_HEADERS["sec-ch-ua"],
+    ["sec-ch-ua-platform"] = BROWSER_HEADERS["sec-ch-ua-platform"],
+    ["Upgrade-Insecure-Requests"] = "1",
+    ["Referer"] = BASE .. "/",
+    ["Sec-Fetch-Dest"] = "document",
+    ["Sec-Fetch-Mode"] = "navigate",
+    ["Sec-Fetch-Site"] = "same-origin",
+    ["Sec-Fetch-User"] = "?1",
 }
 
 -- 探索页分类(同时是 explore() 的 options 数据源)
@@ -42,6 +59,31 @@ local CHAPTER_BLACKLIST = {
     ["TXT下载"] = true,
 }
 
+-- 章节正文中单独成段的站点提示,不包含正文语义。
+local CHAPTER_NOISE_PARAGRAPHS = {
+    ["最⊥新⊥小⊥说⊥在⊥⊥⊥首⊥发！"] = true,
+    ["(本章完)"] = true,
+    ["??.??m本最新内容"] = true,
+    ["&qt;"] = true,
+    ["最后一批邀请码1900人发放，官方反馈群1104270100"] = true,
+    ["速读谷"] = true,
+    ["速.读.谷"] = true,
+    ["速 读 谷"] = true,
+    ["速讀谷"] = true,
+    ["shudugu.org"] = true,
+    ["www.shudugu.org"] = true,
+    ["看最新完整章節，就上速讀谷"] = true,
+}
+
+-- 站点提示按完整句式匹配。带括号的 101 提示也会插在正文句间。
+local CHAPTER_NOISE_PATTERNS = {
+    "^更新不易.-看最新章节$",
+    "^更新不易.-看最新无错章节$",
+    "^更新不易.-最新小说章节$",
+    "^本章节未完.-请订阅$",
+}
+local INLINE_101_NOTICE = "（请记住101%?%?%?%?%?%?%.%?%?%?%?%?%?网站，观看最快的章节更新）"
+
 -- =====================================================================
 -- 工具:字符串处理
 -- =====================================================================
@@ -49,12 +91,13 @@ local CHAPTER_BLACKLIST = {
 --- 去除首尾空白(含全角空格 U+3000 / 不间断空格 U+00A0)
 local function trim(s)
     if not s or s == "" then return "" end
-    -- ASCII 空白(%s = space / tab / \n / \r / \v / \f)
-    s = s:gsub("^%s+", ""):gsub("%s+$", "")
-    -- U+3000 (3 字节 UTF-8: 0xE3 0x80 0x80)
-    s = s:gsub("^\227\128\128+", ""):gsub("\227\128\128+$", "")
-    -- U+00A0 (2 字节 UTF-8: 0xC2 0xA0)
-    s = s:gsub("^\194\160+", ""):gsub("\194\160+$", "")
+    local previous
+    repeat
+        previous = s
+        s = s:gsub("^%s+", ""):gsub("%s+$", "")
+            :gsub("^　", ""):gsub("　$", "")
+            :gsub("^\194\160", ""):gsub("\194\160$", "")
+    until s == previous
     return s
 end
 
@@ -97,16 +140,6 @@ local function selectAttr(doc, sel, key)
     return lime.dom.attr(el, key)
 end
 
--- lime.dom.select / selectAll 只接受 DomDocument,不能从 element 子树内查询。
--- 把 element 的 outerHTML 重新 parse 成 sub-doc 再 select,即可在 element 子树内做后代选择器。
-local function selectIn(itemEl, sel)
-    return lime.dom.select(lime.dom.parse(lime.dom.html(itemEl)), sel)
-end
-
-local function selectAllIn(itemEl, sel)
-    return lime.dom.selectAll(lime.dom.parse(lime.dom.html(itemEl)), sel)
-end
-
 -- =====================================================================
 -- 工具:HTTP + JSON 容错
 -- =====================================================================
@@ -134,7 +167,59 @@ end
 -- 工具:章节正文 HTML 清理
 -- =====================================================================
 
---- 把服务端返回的 HTML 片段(包含 <br> + HTML 实体)清理为纯文本
+local NAMED_HTML_ENTITIES = {
+    ["amp"] = "&",
+    ["apos"] = "'",
+    ["emsp"] = "    ",
+    ["gt"] = ">",
+    ["lt"] = "<",
+    ["middot"] = "·",
+    ["nbsp"] = " ",
+    ["quot"] = '"',
+}
+
+--- 将已验证的 Unicode 标量值编码为 UTF-8;代理区、0 和越界值返回 nil。
+local function encodeUnicodeCodePoint(codePoint)
+    if not codePoint
+        or codePoint < 1
+        or codePoint > 0x10FFFF
+        or (codePoint >= 0xD800 and codePoint <= 0xDFFF) then
+        return nil
+    end
+    return utf8.char(codePoint)
+end
+
+--- 单次解码 HTML 实体;未知或无效实体原样保留,替换结果不会被再次解码。
+local function decodeHtmlEntities(s)
+    return s:gsub("&([#%w]+);", function(body)
+        local decimal = body:match("^#(%d+)$")
+        if decimal then
+            return encodeUnicodeCodePoint(tonumber(decimal))
+        end
+
+        local hexadecimal = body:match("^#[xX]([%da-fA-F]+)$")
+        if hexadecimal then
+            -- 用十六进制浮点格式解析，超长实体不会因 Lua 整数溢出而变成有效码点。
+            return encodeUnicodeCodePoint(tonumber("0x" .. hexadecimal .. "p0"))
+        end
+
+        return NAMED_HTML_ENTITIES[body]
+    end)
+end
+
+--- 将 br 保留为换行,并把 p/div 的边界转换为段落换行。
+local function replaceChapterHtmlTag(tag)
+    local lowerTag = tag:lower()
+    if lowerTag:match("^<br[%s/]*>$") then
+        return "\n"
+    end
+    if lowerTag:match("^</?p[%s/>]") or lowerTag:match("^</?div[%s/>]") then
+        return "\n"
+    end
+    return ""
+end
+
+--- 把服务端返回的 HTML 片段清理为纯文本,并保留语义段落边界。
 local function cleanChapterContent(s)
     if not s or s == "" then return "" end
     -- Rust 的 String::from_utf8_lossy(在 value_to_json 中)会把非法 UTF-8
@@ -143,47 +228,59 @@ local function cleanChapterContent(s)
     --   1) 全部替为单个空格(保词边界,优于直接删除)
     --   2) 折叠连续空格为 1 个(避免 "a   b")
     s = s:gsub("\227\191\189", " ")
+    s = s:gsub("<[^>]+>", replaceChapterHtmlTag)
+    s = decodeHtmlEntities(s)
     s = s:gsub(" +", " ")
-    s = s
-        :gsub("<br ?/?>", "\n")         -- <br> / <br/> / <br />
-        :gsub("<[^>]+>", "")            -- 残留标签
-        :gsub("&emsp;", "    ")
-        :gsub("&nbsp;", " ")
-        :gsub("&amp;", "&")
-        :gsub("&lt;", "<")
-        :gsub("&gt;", ">")
-        :gsub("&quot;", '"')
-        :gsub("&#39;", "'")
-        :gsub("\n{3,}", "\n\n")        -- 折叠空行
     -- 零宽字符清除:每个多字节序列独立 gsub,**不能用字符类 [],
     -- 因为 Lua 字符类按字节匹配,会把"你"="E4 BD A0"中间的
     -- 0xBD 当成独立字节删掉(同一个坑 U+FFFD 也是)
     s = s:gsub("\226\128\139", "")    -- U+200B
         :gsub("\226\128\140", "")    -- U+200C
         :gsub("\226\128\141", "")    -- U+200D
-        :gsub("\239\191\191", "")    -- U+FEFF
+        :gsub("\239\187\191", "")    -- U+FEFF
     return trim(s)
 end
 
---- 判断一行是否是"章节名行",即以 `第` 起头 + (汉字/阿拉伯数字) + `章` 开头。
---- 形如:
----   "第1章 楔子 一块黑布"
----   "第一章 楔子"
----   "第 1 章 楔子"
----   "第十章 楔子"
----
---- **仅在 chapterContent 切段落后的首段使用** — 避免误伤正文中的对话行
---- (如人物对话里说"第一章"作为台词),用调用方控制调用时机。
----
---- 长度上限 50 字符:章节名行通常较短(< 50),正文首段一般较长,
---- 双重保险避免把小说第一段误判。
-local function isChapterTitleLine(s)
-    if not s or s == "" then return false end
-    -- 长度上限
-    if #s > 50 then return false end
-    -- 模式:可选空格 + "第" + 可选空格 + (一|二|三|四|五|六|七|八|九|十|百|千|两|半|\d+) + 可选空格 + "章"
-    -- 注意 Lua 模式不支持 \d,显式列 0-9
-    return s:match("^%s*第%s*[一二三四五六七八九十百千两半0-9]+%s*章") ~= nil
+--- 提取章节号和求票附注之间的标题，兼容标题中的中文和阿拉伯数字编号。
+local function chapterTitleSuffix(s)
+    local number, suffix = s:match("^第(.-)章(.*)$")
+    if not number or number == "" then return nil end
+    for char in number:gmatch(utf8.charpattern) do
+        if not ("零〇一二三四五六七八九十百千万亿两半0123456789"):find(char, 1, true) then
+            return nil
+        end
+    end
+    return (suffix:gsub("^[%-:]", ""):gsub("^：", "")
+        :gsub("^(.*)（.-求月票）$", "%1"):gsub("%([^()]*求月票%)$", ""))
+end
+
+--- 标题比较忽略空白，保留原有字词和标点。
+local function chapterTitleKey(s)
+    return (s:gsub("%s+", ""):gsub("　", ""):gsub("\194\160", ""))
+end
+
+--- 仅在首段用章节元数据判断重复标题，元数据缺失时保留首段。
+local function isDuplicateChapterHeading(paragraph, chapterName)
+    local title = chapterTitleKey(chapterName)
+    local suffix = chapterTitleSuffix(title)
+    if not suffix then return false end
+    local first = chapterTitleKey(paragraph)
+    return first == title or (suffix ~= "" and (chapterTitleSuffix(first) or first) == suffix)
+end
+
+--- 站点提示按整行精确或固定句式识别,正文中的普通内联词句保持原样。
+local function isStandaloneChapterNoise(paragraph)
+    local hint = paragraph:gsub("[!%.]$", ""):gsub("！$", ""):gsub("。$", "")
+    if CHAPTER_NOISE_PARAGRAPHS[paragraph] or CHAPTER_NOISE_PARAGRAPHS[hint] then return true end
+    for _, pattern in ipairs(CHAPTER_NOISE_PATTERNS) do
+        if hint:match(pattern) then return true end
+    end
+    return false
+end
+
+--- 未保存过设置时默认启用正文替换净化。
+local function isPurificationEnabled()
+    return lime.storage.get(PURIFICATION_KEY) ~= "false"
 end
 
 -- =====================================================================
@@ -232,6 +329,44 @@ local function buildBookItem(name, author, bookUrl, coverImageUrl, lastChapter, 
         latestChapterUrl  = opts.latestChapterUrl or "",
         tags              = opts.tags or {},
     }
+end
+
+--- 搜索和发现页共用 bookbox 列表解析,保持原有结果字段与 URL 过滤规则。
+local function parseBookboxRecords(doc)
+    local items = lime.dom.selectAll(doc, "div.bookbox")
+    if not items then return {} end
+
+    local results = {}
+    for _, itemEl in ipairs(items) do
+        local titleEl = lime.dom.select(itemEl, "h4.bookname a")
+        local title = titleEl and lime.dom.text(titleEl) or ""
+        local bookUrl = titleEl and lime.dom.attr(titleEl, "href") or ""
+        if title == "" or bookUrl == "" then goto continue end
+        bookUrl = absolutize(bookUrl, BASE)
+
+        local author = ""
+        local authorEls = lime.dom.selectAll(itemEl, "div.author") or {}
+        for _, authorEl in ipairs(authorEls) do
+            local authorText = trim(lime.dom.text(authorEl) or "")
+            local name = authorText:match("^作者：(.*)$")
+            if name then
+                author = trim(name)
+                break
+            end
+        end
+
+        local lastChapterEl = lime.dom.select(itemEl, "div.cat a")
+        local lastChapter = lastChapterEl and lime.dom.text(lastChapterEl) or ""
+        results[#results + 1] = buildBookItem(
+            title,
+            author,
+            bookUrl,
+            buildCoverUrl(bookUrl),
+            lastChapter
+        )
+        ::continue::
+    end
+    return results
 end
 
 -- =====================================================================
@@ -287,60 +422,14 @@ local function searchKeyword(keyword)
     end
 
     -- 列表结果
-    local items = lime.dom.selectAll(doc, "div.bookbox")
-    if not items or #items == 0 then
-        return {}
-    end
-
-    local results = {}
-    for _, itemEl in ipairs(items) do
-        local titleEl = selectIn(itemEl, "h4.bookname a")
-        local title = titleEl and lime.dom.text(titleEl) or ""
-        local url = titleEl and lime.dom.attr(titleEl, "href") or ""
-        if title == "" or url == "" then goto continue end
-        url = absolutize(url, BASE)
-
-        local authorEls = selectAllIn(itemEl, "div.author")
-        local author = ""
-        for _, ae in ipairs(authorEls) do
-            local at = trim(lime.dom.text(ae) or "")
-            -- Lua 字符串按字节截取；完整匹配中文前缀后提取作者。
-            local name = at:match("^作者：(.*)$")
-            if name then
-                author = trim(name)
-                break
-            end
-        end
-
-        local lastChapterEl = selectIn(itemEl, "div.cat a")
-        local lastChapter = lastChapterEl and lime.dom.text(lastChapterEl) or ""
-
-        results[#results + 1] = buildBookItem(title, author, url, buildCoverUrl(url), lastChapter)
-        ::continue::
-    end
-    return results
+    return parseBookboxRecords(doc)
 end
 
 -- =====================================================================
 -- 资源详情 resourceInfo(bookUrl)
 -- =====================================================================
 local function resourceInfo(bookUrl)
-
-    local headers = {
-        ["User-Agent"] = BROWSER_HEADERS["User-Agent"],
-        ["Accept-Language"] = BROWSER_HEADERS["Accept-Language"],
-        ["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-        ["Accept-Encoding"] = BROWSER_HEADERS["Accept-Encoding"],
-        ["sec-ch-ua"] = BROWSER_HEADERS["sec-ch-ua"],
-        ["sec-ch-ua-platform"] = BROWSER_HEADERS["sec-ch-ua-platform"],
-        ["Upgrade-Insecure-Requests"] = "1",
-        ["Referer"] = BASE .. "/",
-        ["Sec-Fetch-Dest"] = "document",
-        ["Sec-Fetch-Mode"] = "navigate",
-        ["Sec-Fetch-Site"] = "same-origin",
-        ["Sec-Fetch-User"] = "?1",
-    }
-    local html = httpGet(bookUrl, headers)
+    local html = httpGet(bookUrl, NAVIGATION_HEADERS)
 
     local doc = lime.dom.parse(html)
 
@@ -417,22 +506,7 @@ end
 -- 章节列表 chapterList(bookUrl)
 -- =====================================================================
 local function chapterList(bookUrl)
-
-    local headers = {
-        ["User-Agent"] = BROWSER_HEADERS["User-Agent"],
-        ["Accept-Language"] = BROWSER_HEADERS["Accept-Language"],
-        ["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-        ["Accept-Encoding"] = BROWSER_HEADERS["Accept-Encoding"],
-        ["sec-ch-ua"] = BROWSER_HEADERS["sec-ch-ua"],
-        ["sec-ch-ua-platform"] = BROWSER_HEADERS["sec-ch-ua-platform"],
-        ["Upgrade-Insecure-Requests"] = "1",
-        ["Referer"] = BASE .. "/",
-        ["Sec-Fetch-Dest"] = "document",
-        ["Sec-Fetch-Mode"] = "navigate",
-        ["Sec-Fetch-Site"] = "same-origin",
-        ["Sec-Fetch-User"] = "?1",
-    }
-    local html = httpGet(bookUrl, headers)
+    local html = httpGet(bookUrl, NAVIGATION_HEADERS)
 
     local doc = lime.dom.parse(html)
     local links = lime.dom.selectAll(doc, "dl.chapterlist a")
@@ -448,11 +522,12 @@ local function chapterList(bookUrl)
         local nameTrim = trim(name)
         if CHAPTER_BLACKLIST[nameTrim] then goto continue end
         seen[url] = true
+        local chapterId = extractChapterId(url)
         chapters[#chapters + 1] = {
-            id    = tostring(extractChapterId(url)),
+            id    = tostring(chapterId),
             name  = nameTrim,
             url   = url,
-            index = extractChapterId(url),
+            index = chapterId,
         }
         ::continue::
     end
@@ -479,6 +554,7 @@ end
 local function chapterContent(request)
     local chapterUrl = request.chapter.url
     local chapterBase = originOf(chapterUrl)
+    local chapterName = request.chapter.name or ""
 
     -- 解析 URL 中的 articleId / chapterId
     local articleId, chapterId
@@ -566,37 +642,67 @@ local function chapterContent(request)
     if data.status ~= 1 then
         error({ code = 2001, message = "得奇小说网拒绝返回章节内容" })
     end
-    if data and data.status == 1 and data.data and data.data.content then
-        -- 契约:返回 ChapterBlock[];txt 块按"段落"拆分,
-        -- 前端每个 block 对应一个 scroller item(不再二次切分)。
-        -- 空段过滤,避免空白占位。
-        local cleaned = cleanChapterContent(data.data.content)
-        local blocks = {}
-        for para in cleaned:gmatch("[^\r\n]+") do
-            para = trim(para)
-            if para ~= "" then
-                -- 过滤:服务端常把章节名作为正文第一段嵌入(例:"第1章 楔子 一块黑布"),
-                -- 章节列表已有 name 字段,正文里再去一遍既冗余又占虚拟列表项。
-                -- 仅在"首段"做一次检测,避免误伤正文里的对话行("第一章" 在引文里)
-                if #blocks == 0 and isChapterTitleLine(para) then
-                    goto continue
-                end
-                table.insert(blocks, {
-                    id = "text-" .. tostring(#blocks + 1),
-                    type = "text",
-                    text = para,
-                })
-            end
-            ::continue::
-        end
-        -- 整章无任何非空段落 → 抛错,由后端降级 status=2
-        if #blocks == 0 then
-            error("章节内容为空")
-        end
-        return { blocks = blocks }
+    if type(data.data) ~= "table" or type(data.data.content) ~= "string" then
+        error({ code = 2007, message = "得奇小说网章节响应缺少正文" })
     end
 
-    error({ code = 2007, message = "得奇小说网章节响应缺少正文" })
+    -- 契约:返回 ChapterBlock[];txt 块按"段落"拆分,
+    -- 前端每个 block 对应一个 scroller item(不再二次切分)。
+    local cleaned = cleanChapterContent(data.data.content)
+    local blocks = {}
+    local purify = isPurificationEnabled()
+    local firstEligibleChecked = false
+    for para in cleaned:gmatch("[^\r\n]+") do
+        if purify then
+            para = para:gsub(INLINE_101_NOTICE, "")
+        end
+        para = trim(para)
+        if para == "" or (purify and isStandaloneChapterNoise(para)) then
+            goto continue
+        end
+        -- 只检查首个正文段，保留后续同名引用或对话。
+        if not firstEligibleChecked then
+            firstEligibleChecked = true
+            if isDuplicateChapterHeading(para, chapterName) then
+                goto continue
+            end
+        end
+        table.insert(blocks, {
+            id = "text-" .. tostring(#blocks + 1),
+            type = "text",
+            text = para,
+        })
+        ::continue::
+    end
+    -- 整章无任何正文段落 → 抛错,由后端降级 status=2
+    if #blocks == 0 then
+        error("章节内容为空")
+    end
+    return { blocks = blocks }
+end
+
+--- 设置页回显当前净化状态，通过保存动作写入插件自己的存储。
+local function settingsList()
+    return {{
+        key = "purification", label = "替换净化", type = "dialog", icon = "Settings", persist = false,
+        fields = {{
+            field = "enabled", label = "过滤正文中的推广和站点提示", type = "switch",
+            required = true, default = isPurificationEnabled(),
+        }},
+        actions = {{ field = "save", label = "保存", action = "savePurification" }},
+    }}
+end
+
+--- 保存宿主开关字段的布尔值。
+local function settingsAction(request)
+    local enabled
+    if type(request.data) == "table" then enabled = request.data.enabled end
+    if request.action ~= "savePurification"
+        or (type(enabled) ~= "boolean" and enabled ~= "true" and enabled ~= "false") then
+        error({ code = 2005, message = "无效的替换净化设置" })
+    end
+    lime.storage.set(PURIFICATION_KEY, tostring(enabled))
+    return { ok = true, message = "替换净化设置已保存" }
 end
 
 -- =====================================================================
@@ -648,61 +754,8 @@ local function browse(query)
     end
 
     local url = BASE .. "/sort/" .. sortId .. "/" .. page .. ".html"
-
-
-    local headers = {
-        ["User-Agent"] = BROWSER_HEADERS["User-Agent"],
-        ["Accept-Language"] = BROWSER_HEADERS["Accept-Language"],
-        ["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-        ["Accept-Encoding"] = BROWSER_HEADERS["Accept-Encoding"],
-        ["sec-ch-ua"] = BROWSER_HEADERS["sec-ch-ua"],
-        ["sec-ch-ua-platform"] = BROWSER_HEADERS["sec-ch-ua-platform"],
-        ["Upgrade-Insecure-Requests"] = "1",
-        ["Referer"] = BASE .. "/",
-        ["Sec-Fetch-Dest"] = "document",
-        ["Sec-Fetch-Mode"] = "navigate",
-        ["Sec-Fetch-Site"] = "same-origin",
-        ["Sec-Fetch-User"] = "?1",
-    }
-    local html = httpGet(url, headers)
-
-    local doc = lime.dom.parse(html)
-    local items = lime.dom.selectAll(doc, "div.bookbox")
-    if not items or #items == 0 then
-        return { records = {} }
-    end
-
-    local results = {}
-    for _, itemEl in ipairs(items) do
-        local titleEl = selectIn(itemEl, "h4.bookname a")
-        local title = titleEl and lime.dom.text(titleEl) or ""
-        local bUrl = titleEl and lime.dom.attr(titleEl, "href") or ""
-        if title == "" or bUrl == "" then goto continue end
-        bUrl = absolutize(bUrl, BASE)
-
-        local author = ""
-        local authorEls = selectAllIn(itemEl, "div.author")
-        for _, ae in ipairs(authorEls) do
-            local at = trim(lime.dom.text(ae) or "")
-            -- Lua 字符串按字节截取；完整匹配中文前缀后提取作者。
-            local name = at:match("^作者：(.*)$")
-            if name then
-                author = trim(name)
-                break
-            end
-        end
-
-        local lastChapterEl = selectIn(itemEl, "div.cat a")
-        local lastChapter = lastChapterEl and lime.dom.text(lastChapterEl) or ""
-
-        results[#results + 1] = buildBookItem(title, author, bUrl, buildCoverUrl(bUrl), lastChapter)
-        ::continue::
-    end
-
-    if #results == 0 then
-        return { records = {} }
-    end
-    return { records = results }
+    local html = httpGet(url, NAVIGATION_HEADERS)
+    return { records = parseBookboxRecords(lime.dom.parse(html)) }
 end
 
 -- =====================================================================
@@ -766,7 +819,7 @@ return {
         homepage = BASE,
         logo = BASE .. "/favicon.ico",
     },
-    requires = { "crypto", "dom", "http", "json", "log", "time" },
+    requires = { "crypto", "dom", "http", "json", "log", "storage", "time" },
 
     capabilities = {
         content = "novel",
@@ -778,6 +831,7 @@ return {
         exploreSchema = exploreSchema,
     },
     hooks = {
+        settings = { list = settingsList, action = settingsAction },
         test = test,
     },
 }

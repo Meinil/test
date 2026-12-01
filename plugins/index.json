@@ -22,17 +22,17 @@
     {
       "name": "爱丽丝书屋",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/alicesw.lua",
-      "hash": "4d2191d1a0e7a8bb07f68a11ab2581028253f16a96281e9e2dd0154b1079b308"
+      "hash": "26a089411e5feb9ee817cc42dff65b1e2662b1c9ff6d01bcf3a010239d2e17dd"
     },
     {
       "name": "得奇小说网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/deqixs.lua",
-      "hash": "eee5a2c0034c8f917c53dbbec79673e6b6866d25480a2a6402b69f61add6808c"
+      "hash": "328ede4bfd4f6acd9ba93b38d795d87d220d09aa9984f6377b1632fdb6de4ee8"
     },
     {
       "name": "奇书网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/qishuxia.lua",
-      "hash": "e808959c8051cd56f4fe6ce33d1f0d290924b4d66fd51d61f27888d441463593"
+      "hash": "22c360a2c16bc6982f2cb4a3d0186d0ad030b299a11082e396ac6981c76a000a"
     },
     {
       "name": "布布影视",
@@ -72,7 +72,7 @@
     {
       "name": "WebDAV",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/storage/webdav.lua",
-      "hash": "c0128c533ec2115cd76f1bf6c95f92a8930fa23ea1a92242529e1ea7d837a9f2"
+      "hash": "006f5349026c1a717eb5ca366071d03211fc88d5b474986f52b62c1678184f96"
     }
   ]
 }

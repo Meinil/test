@@ -582,7 +582,10 @@ local function chapterBlocks(origin, chapterNo, allowLogin)
             end
         end
     else
-        for line in content:gmatch("[^\r\n]+") do appendText(trim(line)) end
+        local normalized = lime.text.replace(lime.text.replace(content, "\r\n", "\n"), "\r", "\n")
+        for _, line in ipairs(lime.text.split(normalized, "\n")) do
+            appendText(trim(line))
+        end
     end
     if #blocks == 0 then error({ code = 2007, message = "爱丽丝书屋章节正文为空" }) end
     return { blocks = blocks }
@@ -660,7 +663,7 @@ return {
         description = "国内发布页：https://www.asw2.cc/",
         homepage = SITES[1],
     },
-    requires = { "browser", "crypto", "dom", "http", "json", "storage", "time" },
+    requires = { "browser", "crypto", "dom", "http", "json", "storage", "text", "time" },
 
     capabilities = {
         content = "novel",

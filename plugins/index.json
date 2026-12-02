@@ -1,7 +1,7 @@
 {
   "name": "Lime插件",
   "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/src-tauri/icons/icon.png",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "kind": "plugin",
   "entries": [
     {
@@ -25,14 +25,14 @@
       "hash": "26a089411e5feb9ee817cc42dff65b1e2662b1c9ff6d01bcf3a010239d2e17dd"
     },
     {
-      "name": "得奇小说网",
-      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/deqixs.lua",
-      "hash": "328ede4bfd4f6acd9ba93b38d795d87d220d09aa9984f6377b1632fdb6de4ee8"
-    },
-    {
       "name": "奇书网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/qishuxia.lua",
       "hash": "22c360a2c16bc6982f2cb4a3d0186d0ad030b299a11082e396ac6981c76a000a"
+    },
+    {
+      "name": "速读谷",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/sudugu.lua",
+      "hash": "7584d95ae91e2d2ff0b1851465742a4e250a2b994eb3a2f0242bb32e10ef46f1"
     },
     {
       "name": "布布影视",

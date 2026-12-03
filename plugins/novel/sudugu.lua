@@ -8,6 +8,13 @@
 -- =====================================================================
 local BASE = "https://www.sudugu.cc"
 local TZ_OFFSET = 8 * 60 * 60
+local REPLACEMENT_KEY = "chapter:replacement"
+
+-- 仅作用于本插件的正文替换规则；设置页关闭后与站内水印过滤一起停用。
+local REPLACEMENT_RULES = {
+    { from = "「", to = "“" },
+    { from = "」", to = "”" },
+}
 
 -- 章节列表中的非正文入口（正常目录里不会出现，防御性过滤）。
 local CHAPTER_BLACKLIST = {
@@ -190,6 +197,35 @@ local function decodeEntities(value)
     end))
 end
 
+-- =====================================================================
+-- 替换净化
+-- =====================================================================
+
+--- 字面量替换，避免 `%` 等 Lua 模式字符影响规则。
+local function replacePlain(text, from, to)
+    if not text or text == "" or from == "" then return text end
+    local start = 1
+    while true do
+        local first, last = text:find(from, start, true)
+        if not first then break end
+        text = text:sub(1, first - 1) .. to .. text:sub(last + 1)
+        start = first + #to
+    end
+    return text
+end
+
+--- 未保存过设置时默认启用替换净化。
+local function isReplacementEnabled()
+    return lime.storage.get(REPLACEMENT_KEY) ~= "false"
+end
+
+local function applyReplacementRules(text)
+    for _, rule in ipairs(REPLACEMENT_RULES) do
+        text = replacePlain(text, rule.from, rule.to)
+    end
+    return text
+end
+
 --- 把正文 HTML 片段转换为按段落拆分的纯文本。
 local function htmlToParagraphs(raw)
     if not raw or raw == "" then return {} end
@@ -205,11 +241,15 @@ local function htmlToParagraphs(raw)
     text = decodeEntities(text)
     text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
 
+    local purify = isReplacementEnabled()
     local paragraphs = {}
     for line in (text .. "\n"):gmatch("(.-)\n") do
         line = trim(line)
-        line = trim(line:gsub("（本章完）$", ""):gsub("%(本章完%)$", ""))
-        if line ~= "" and not NOISE_PARAGRAPHS[line] then
+        if purify then
+            line = trim(line:gsub("（本章完）$", ""):gsub("%(本章完%)$", ""))
+            line = applyReplacementRules(line)
+        end
+        if line ~= "" and not (purify and NOISE_PARAGRAPHS[line]) then
             paragraphs[#paragraphs + 1] = line
         end
     end
@@ -584,6 +624,41 @@ local function explore(query)
 end
 
 -- =====================================================================
+-- 设置：替换净化开关
+-- =====================================================================
+
+--- 设置页回显当前替换净化状态。
+local function settingsList()
+    return {{
+        key = "replacement",
+        label = "替换净化",
+        type = "dialog",
+        icon = "Settings",
+        persist = false,
+        fields = {{
+            field = "enabled",
+            label = "替换「」引号并过滤站内水印",
+            type = "switch",
+            required = true,
+            default = isReplacementEnabled(),
+        }},
+        actions = {{ field = "save", label = "保存", action = "saveReplacement" }},
+    }}
+end
+
+--- 保存替换净化开关；写入插件私有存储。
+local function settingsAction(request)
+    local enabled = nil
+    if type(request.data) == "table" then enabled = request.data.enabled end
+    if request.action ~= "saveReplacement"
+        or (type(enabled) ~= "boolean" and enabled ~= "true" and enabled ~= "false") then
+        error({ code = 2005, message = "无效的替换净化设置" })
+    end
+    lime.storage.set(REPLACEMENT_KEY, tostring(enabled == true or enabled == "true"))
+    return { ok = true, message = "替换净化设置已保存" }
+end
+
+-- =====================================================================
 -- 检测：逐项真实执行；任一入口抛错时整次检测失败，不伪造通过。
 -- =====================================================================
 
@@ -621,13 +696,13 @@ return {
     manifest = {
         name = "速读谷",
         package = "com.lime.ai.sudugu",
-        version = "0.1.0",
+        version = "0.1.1",
         author = "Lime",
         description = "速读谷（www.sudugu.cc）小说书源",
         homepage = BASE,
         logo = BASE .. "/favicon.ico",
     },
-    requires = { "crypto", "dom", "http", "time" },
+    requires = { "crypto", "dom", "http", "storage", "time" },
     capabilities = {
         content = "novel",
         search = search,
@@ -637,5 +712,8 @@ return {
         explore = explore,
         exploreSchema = exploreSchema,
     },
-    hooks = { test = test },
+    hooks = {
+        settings = { list = settingsList, action = settingsAction },
+        test = test,
+    },
 }

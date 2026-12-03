@@ -1,6 +1,6 @@
 {
   "name": "Lime插件",
-  "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/src-tauri/icons/icon.png",
+  "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/apps/client/src-tauri/icons/icon.png",
   "version": "0.2.0",
   "kind": "plugin",
   "entries": [
@@ -32,7 +32,7 @@
     {
       "name": "速读谷",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/sudugu.lua",
-      "hash": "7584d95ae91e2d2ff0b1851465742a4e250a2b994eb3a2f0242bb32e10ef46f1"
+      "hash": "b5d7e9a052c31f5180c4854dfcaf024c682a3b1c79fdc36bdd4455f7ac8b0a75"
     },
     {
       "name": "布布影视",

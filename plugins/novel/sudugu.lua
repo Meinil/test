@@ -10,7 +10,7 @@ local BASE = "https://www.sudugu.cc"
 local TZ_OFFSET = 8 * 60 * 60
 local REPLACEMENT_KEY = "chapter:replacement"
 
--- 仅作用于本插件的正文替换规则；设置页关闭后与站内水印过滤一起停用。
+-- 本插件的替换净化规则；设置页关闭后全部停用。
 local REPLACEMENT_RULES = {
     { from = "「", to = "“" },
     { from = "」", to = "”" },
@@ -46,17 +46,39 @@ local CATEGORIES = {
     { field = "16", label = "现实小说" },
 }
 
--- 少数章节末尾会附带站点水印，按整段精确匹配，避免误删正文。
+-- 章节正文中单独成段的站点提示，按整段精确匹配，避免误删正文。
 local NOISE_PARAGRAPHS = {
     ["速读谷"] = true,
     ["速.读.谷"] = true,
     ["速 读 谷"] = true,
     ["速讀谷"] = true,
+    ["shudugu.org"] = true,
+    ["www.shudugu.org"] = true,
+    ["看最新完整章節，就上速讀谷"] = true,
     ["谷内无错 可以速读"] = true,
     ["谷内无错  可以速读"] = true,
+    ["最⊥新⊥小⊥说⊥在⊥⊥⊥首⊥发！"] = true,
+    ["??.??m本最新内容"] = true,
+    ["&qt;"] = true,
+    ["最后一批邀请码1900人发放，官方反馈群1104270100"] = true,
     ["（本章完）"] = true,
     ["(本章完)"] = true,
+    ["（本章未完，请翻页）"] = true,
+    ["(本章未完，请翻页)"] = true,
+    ["（本章未完,请翻页）"] = true,
+    ["(本章未完,请翻页)"] = true,
 }
+
+-- 站点提示按完整句式匹配；只处理整段，正文中的普通引用保持原样。
+local NOISE_PATTERNS = {
+    "^更新不易.-看最新章节$",
+    "^更新不易.-看最新无错章节$",
+    "^更新不易.-最新小说章节$",
+    "^本章节未完.-请订阅$",
+}
+
+-- 101 推广语可能插在正文句间，按原文模式整体删除。
+local INLINE_NOISE_PATTERN = "（请记住101%?%?%?%?%?%?%.%?%?%?%?%?%?网站，观看最快的章节更新）"
 
 local NAV_HEADERS = {
     ["User-Agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
@@ -226,8 +248,43 @@ local function applyReplacementRules(text)
     return text
 end
 
+--- 整段站点提示：精确匹配，或按固定句式去掉句末标点后匹配。
+local function isNoiseParagraph(paragraph)
+    if NOISE_PARAGRAPHS[paragraph] then return true end
+    local hint = paragraph:gsub("[!%.]$", ""):gsub("！$", ""):gsub("。$", "")
+    if NOISE_PARAGRAPHS[hint] then return true end
+    for _, pattern in ipairs(NOISE_PATTERNS) do
+        if hint:match(pattern) then return true end
+    end
+    return false
+end
+
+-- 章节标题可能使用 em space（U+2003）等 Unicode 空白，比较前统一去掉。
+local TITLE_SPACES = {
+    "\194\160",
+    "\226\128\128", "\226\128\129", "\226\128\130", "\226\128\131",
+    "\226\128\132", "\226\128\133", "\226\128\134", "\226\128\135",
+    "\226\128\136", "\226\128\137", "\226\128\138", "\226\128\139",
+    "\226\128\140", "\226\128\141",
+    "\226\128\175", "\226\129\159", "\227\128\128", "\239\187\191",
+}
+
+--- 忽略空白后比较标题，用于去掉正文中重复的章节名。
+local function normalizeTitle(value)
+    value = trim(value):gsub("%s+", "")
+    for _, space in ipairs(TITLE_SPACES) do
+        value = value:gsub(space, "")
+    end
+    return value
+end
+
+local function isDuplicateHeading(paragraph, chapterName)
+    if not chapterName or chapterName == "" then return false end
+    return normalizeTitle(paragraph) == normalizeTitle(chapterName)
+end
+
 --- 把正文 HTML 片段转换为按段落拆分的纯文本。
-local function htmlToParagraphs(raw)
+local function htmlToParagraphs(raw, chapterName)
     if not raw or raw == "" then return {} end
     -- 去掉不会被 DOM 文本读取的脚本/样式内容。
     raw = raw:gsub("<script[^>]*>.-</script>", "")
@@ -245,25 +302,20 @@ local function htmlToParagraphs(raw)
     local paragraphs = {}
     for line in (text .. "\n"):gmatch("(.-)\n") do
         line = trim(line)
-        if purify then
+        -- 标题去重始终执行，并在替换净化前按原始文本比较。
+        if line ~= "" and isDuplicateHeading(line, chapterName) then
+            line = ""
+        end
+        if line ~= "" and purify then
+            line = trim(line:gsub(INLINE_NOISE_PATTERN, ""))
             line = trim(line:gsub("（本章完）$", ""):gsub("%(本章完%)$", ""))
             line = applyReplacementRules(line)
         end
-        if line ~= "" and not (purify and NOISE_PARAGRAPHS[line]) then
+        if line ~= "" and not (purify and isNoiseParagraph(line)) then
             paragraphs[#paragraphs + 1] = line
         end
     end
     return paragraphs
-end
-
---- 忽略空白后比较标题，用于去掉正文首段重复的章节名。
-local function normalizeTitle(value)
-    return (trim(value):gsub("%s+", ""))
-end
-
-local function isDuplicateHeading(paragraph, chapterName)
-    if not chapterName or chapterName == "" then return false end
-    return normalizeTitle(paragraph) == normalizeTitle(chapterName)
 end
 
 -- =====================================================================
@@ -535,7 +587,6 @@ local function chapterContent(request)
 
     local blocks = {}
     local seenPages = {}
-    local headingChecked = false
     local pageCount = 0
 
     while pageUrl and pageUrl ~= "" and not seenPages[pageUrl] and pageCount < 50 do
@@ -546,19 +597,12 @@ local function chapterContent(request)
         local document = lime.dom.parse(html)
         local content = lime.dom.select(document, "div.con")
         if content then
-            for _, paragraph in ipairs(htmlToParagraphs(lime.dom.html(content))) do
-                local skip = false
-                if not headingChecked then
-                    headingChecked = true
-                    skip = isDuplicateHeading(paragraph, chapterName)
-                end
-                if not skip then
-                    blocks[#blocks + 1] = {
-                        id = "text-" .. tostring(#blocks + 1),
-                        type = "text",
-                        text = paragraph,
-                    }
-                end
+            for _, paragraph in ipairs(htmlToParagraphs(lime.dom.html(content), chapterName)) do
+                blocks[#blocks + 1] = {
+                    id = "text-" .. tostring(#blocks + 1),
+                    type = "text",
+                    text = paragraph,
+                }
             end
         end
 
@@ -637,7 +681,7 @@ local function settingsList()
         persist = false,
         fields = {{
             field = "enabled",
-            label = "替换「」引号并过滤站内水印",
+            label = "替换净化",
             type = "switch",
             required = true,
             default = isReplacementEnabled(),

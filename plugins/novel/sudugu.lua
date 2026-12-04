@@ -67,6 +67,7 @@ local NOISE_PARAGRAPHS = {
     ["(本章未完，请翻页)"] = true,
     ["（本章未完,请翻页）"] = true,
     ["(本章未完,请翻页)"] = true,
+    ["101??????.??????全手打无错站"] = true,
 }
 
 -- 站点提示按完整句式匹配；只处理整段，正文中的普通引用保持原样。
@@ -77,8 +78,8 @@ local NOISE_PATTERNS = {
     "^本章节未完.-请订阅$",
 }
 
--- 101 推广语可能插在正文句间，按原文模式整体删除。
-local INLINE_NOISE_PATTERN = "（请记住101%?%?%?%?%?%?%.%?%?%?%?%?%?网站，观看最快的章节更新）"
+-- 101 推广语可能插在正文句间，按原文整体删除。
+local INLINE_NOISE_TEXT = "（请记住101??????.??????网站，观看最快的章节更新）"
 
 local NAV_HEADERS = {
     ["User-Agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
@@ -91,18 +92,10 @@ local NAV_HEADERS = {
 -- 基础工具
 -- =====================================================================
 
---- 去除首尾空白（含全角空格、nbsp、emsp 等实体的替换结果）。
+--- 去除首尾 Unicode 空白（含全角空格、nbsp、emsp 等实体的替换结果）。
 local function trim(value)
     if not value or value == "" then return "" end
-    local previous
-    repeat
-        previous = value
-        value = value:gsub("^%s+", ""):gsub("%s+$", "")
-            :gsub("^\194\160", ""):gsub("\194\160$", "")
-            :gsub("^\227\128\128", ""):gsub("\227\128\128$", "")
-            :gsub("^\226\128\131", ""):gsub("\226\128\131$", "")
-    until value == previous
-    return value
+    return lime.text.trim(value)
 end
 
 --- 把相对地址拼成绝对地址。
@@ -223,19 +216,6 @@ end
 -- 替换净化
 -- =====================================================================
 
---- 字面量替换，避免 `%` 等 Lua 模式字符影响规则。
-local function replacePlain(text, from, to)
-    if not text or text == "" or from == "" then return text end
-    local start = 1
-    while true do
-        local first, last = text:find(from, start, true)
-        if not first then break end
-        text = text:sub(1, first - 1) .. to .. text:sub(last + 1)
-        start = first + #to
-    end
-    return text
-end
-
 --- 未保存过设置时默认启用替换净化。
 local function isReplacementEnabled()
     return lime.storage.get(REPLACEMENT_KEY) ~= "false"
@@ -243,7 +223,7 @@ end
 
 local function applyReplacementRules(text)
     for _, rule in ipairs(REPLACEMENT_RULES) do
-        text = replacePlain(text, rule.from, rule.to)
+        text = lime.text.replace(text, rule.from, rule.to)
     end
     return text
 end
@@ -259,32 +239,50 @@ local function isNoiseParagraph(paragraph)
     return false
 end
 
--- 章节标题可能使用 em space（U+2003）等 Unicode 空白，比较前统一去掉。
-local TITLE_SPACES = {
-    "\194\160",
-    "\226\128\128", "\226\128\129", "\226\128\130", "\226\128\131",
-    "\226\128\132", "\226\128\133", "\226\128\134", "\226\128\135",
-    "\226\128\136", "\226\128\137", "\226\128\138", "\226\128\139",
-    "\226\128\140", "\226\128\141",
-    "\226\128\175", "\226\129\159", "\227\128\128", "\239\187\191",
-}
+-- 标题比较忽略 Unicode 空白与零宽字符。
+local TITLE_IGNORED_PATTERN = "[\\s\226\128\139\226\128\140\226\128\141\239\187\191]+"
 
---- 忽略空白后比较标题，用于去掉正文中重复的章节名。
+--- 去掉标题中的空白、零宽字符后比较。
 local function normalizeTitle(value)
-    value = trim(value):gsub("%s+", "")
-    for _, space in ipairs(TITLE_SPACES) do
-        value = value:gsub(space, "")
-    end
-    return value
+    return lime.text.regexReplace(value, TITLE_IGNORED_PATTERN, "")
+end
+
+local CHAPTER_TITLE_PATTERN = "^第[零〇一二三四五六七八九十百千万亿两半0123456789]+章(.*)$"
+
+--- 提取已归一化标题「第…章」后的文本；章节号可能使用中文数字或阿拉伯数字。
+local function titleSuffix(normalizedTitle)
+    local found = lime.text.regexFind(normalizedTitle, CHAPTER_TITLE_PATTERN)
+    if not found then return nil end
+    local suffix = lime.text.regexReplace(found.groups[1], "^[-:：]", "")
+    return lime.text.regexReplace(suffix, "[（(][^（）()]*求月票[）)]$", "")
 end
 
 local function isDuplicateHeading(paragraph, chapterName)
     if not chapterName or chapterName == "" then return false end
-    return normalizeTitle(paragraph) == normalizeTitle(chapterName)
+    local title = normalizeTitle(chapterName)
+    local first = normalizeTitle(paragraph)
+    if first == title then return true end
+    -- 目录与正文的章节号可能不一致，按「章」后的标题文本匹配。
+    local suffix = titleSuffix(title)
+    return suffix ~= nil and suffix ~= "" and titleSuffix(first) == suffix
+end
+
+--- 对单个正文段落执行替换净化；标题去重只检查首个有效段落。
+local function purifyLine(line, chapterName, headingState)
+    line = trim(lime.text.replace(line, INLINE_NOISE_TEXT, ""))
+    line = trim(line:gsub("（本章完）$", ""):gsub("%(本章完%)$", ""))
+    if line == "" or isNoiseParagraph(line) then return "" end
+    if not headingState.checked then
+        headingState.checked = true
+        if isDuplicateHeading(line, chapterName) then return "" end
+    end
+    line = applyReplacementRules(line)
+    if isNoiseParagraph(line) then return "" end
+    return line
 end
 
 --- 把正文 HTML 片段转换为按段落拆分的纯文本。
-local function htmlToParagraphs(raw, chapterName)
+local function htmlToParagraphs(raw, chapterName, headingState)
     if not raw or raw == "" then return {} end
     -- 去掉不会被 DOM 文本读取的脚本/样式内容。
     raw = raw:gsub("<script[^>]*>.-</script>", "")
@@ -296,22 +294,16 @@ local function htmlToParagraphs(raw, chapterName)
         :gsub("</div%s*>", "\n")
         :gsub("<[^>]*>", "")
     text = decodeEntities(text)
-    text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
+    text = lime.text.replace(lime.text.replace(text, "\r\n", "\n"), "\r", "\n")
 
     local purify = isReplacementEnabled()
     local paragraphs = {}
-    for line in (text .. "\n"):gmatch("(.-)\n") do
+    for _, line in ipairs(lime.text.split(text, "\n")) do
         line = trim(line)
-        -- 标题去重始终执行，并在替换净化前按原始文本比较。
-        if line ~= "" and isDuplicateHeading(line, chapterName) then
-            line = ""
-        end
         if line ~= "" and purify then
-            line = trim(line:gsub(INLINE_NOISE_PATTERN, ""))
-            line = trim(line:gsub("（本章完）$", ""):gsub("%(本章完%)$", ""))
-            line = applyReplacementRules(line)
+            line = purifyLine(line, chapterName, headingState)
         end
-        if line ~= "" and not (purify and isNoiseParagraph(line)) then
+        if line ~= "" then
             paragraphs[#paragraphs + 1] = line
         end
     end
@@ -587,6 +579,7 @@ local function chapterContent(request)
 
     local blocks = {}
     local seenPages = {}
+    local headingState = { checked = false }
     local pageCount = 0
 
     while pageUrl and pageUrl ~= "" and not seenPages[pageUrl] and pageCount < 50 do
@@ -597,7 +590,7 @@ local function chapterContent(request)
         local document = lime.dom.parse(html)
         local content = lime.dom.select(document, "div.con")
         if content then
-            for _, paragraph in ipairs(htmlToParagraphs(lime.dom.html(content), chapterName)) do
+            for _, paragraph in ipairs(htmlToParagraphs(lime.dom.html(content), chapterName, headingState)) do
                 blocks[#blocks + 1] = {
                     id = "text-" .. tostring(#blocks + 1),
                     type = "text",
@@ -679,6 +672,7 @@ local function settingsList()
         type = "dialog",
         icon = "Settings",
         persist = false,
+        description = "开启后会替换「」引号、过滤站点水印并去除首段重复的章节标题；关闭后保留原文。",
         fields = {{
             field = "enabled",
             label = "替换净化",
@@ -686,12 +680,18 @@ local function settingsList()
             required = true,
             default = isReplacementEnabled(),
         }},
-        actions = {{ field = "save", label = "保存", action = "saveReplacement" }},
+        actions = {
+            { field = "cancel", label = "取消", action = "cancelReplacement", role = "cancel" },
+            { field = "confirm", label = "确认", action = "saveReplacement" },
+        },
     }}
 end
 
---- 保存替换净化开关；写入插件私有存储。
+--- 保存替换净化开关；取消动作仅关闭弹窗，不写入存储。
 local function settingsAction(request)
+    if request.action == "cancelReplacement" then
+        return { ok = true, close = true }
+    end
     local enabled = nil
     if type(request.data) == "table" then enabled = request.data.enabled end
     if request.action ~= "saveReplacement"
@@ -699,7 +699,7 @@ local function settingsAction(request)
         error({ code = 2005, message = "无效的替换净化设置" })
     end
     lime.storage.set(REPLACEMENT_KEY, tostring(enabled == true or enabled == "true"))
-    return { ok = true, message = "替换净化设置已保存" }
+    return { ok = true, close = true, message = "替换净化设置已保存" }
 end
 
 -- =====================================================================
@@ -746,7 +746,7 @@ return {
         homepage = BASE,
         logo = BASE .. "/favicon.ico",
     },
-    requires = { "crypto", "dom", "http", "storage", "time" },
+    requires = { "crypto", "dom", "http", "storage", "text", "time" },
     capabilities = {
         content = "novel",
         search = search,

@@ -2,34 +2,38 @@
 -- 配置
 -- =====================================================================
 local BASE = "https://www.qishuxia.com"
-
 local SEARCH_URL = BASE .. "/modules/article/search.php"
-local GET_HEADERS = {
-    ["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-}
+
+local USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+local GET_HEADERS = { ["User-Agent"] = USER_AGENT }
 local SEARCH_HEADERS = {
-    ["User-Agent"] = GET_HEADERS["User-Agent"],
+    ["User-Agent"] = USER_AGENT,
     ["Content-Type"] = "application/x-www-form-urlencoded",
     ["Origin"] = BASE,
     ["Referer"] = SEARCH_URL,
 }
 
--- 时区偏移(东八区,站点返回的时间视为北京时间)
+-- 站点返回的时间视为北京时间。
 local TZ_OFFSET = 8 * 60 * 60
 
--- 探索页分类(同时是 explore() 的 options 数据源)
--- field = URL 中分类目录 id,label = 显示文案
+-- 探索页分类；listId 对应站点 /list/<listId>_<page>.html 的列表编号。
 local CATEGORIES = {
-    { field = "xuanhuanxiaoshuo",  label = "玄幻奇幻" },
-    { field = "xiuzhenxiaoshuo",   label = "武侠仙侠" },
-    { field = "dushixiaoshuo",     label = "都市言情" },
-    { field = "lishixiaoshuo",     label = "历史军事" },
-    { field = "kehuanxiaoshuo",    label = "科幻灵异" },
-    { field = "wangyouxiaoshuo",   label = "网游竞技" },
-    { field = "nvshengxiaoshuo",   label = "女生频道" },
+    { field = "xuanhuanxiaoshuo", listId = 1, label = "玄幻奇幻" },
+    { field = "xiuzhenxiaoshuo",  listId = 2, label = "武侠仙侠" },
+    { field = "dushixiaoshuo",    listId = 3, label = "都市言情" },
+    { field = "lishixiaoshuo",    listId = 4, label = "历史军事" },
+    { field = "kehuanxiaoshuo",   listId = 5, label = "科幻灵异" },
+    { field = "wangyouxiaoshuo",  listId = 6, label = "网游竞技" },
+    { field = "nvshengxiaoshuo",  listId = 7, label = "女生频道" },
 }
 
--- 章节正文清理:服务端嵌入的固定格式噪声(Rust regex 语法)
+-- 筛选选项只向宿主暴露 field/label，内部 listId 不进入契约。
+local CATEGORY_OPTIONS = {}
+for _, category in ipairs(CATEGORIES) do
+    CATEGORY_OPTIONS[#CATEGORY_OPTIONS + 1] = { field = category.field, label = category.label }
+end
+
+-- 章节正文中的固定格式推广文案。
 local CONTENT_NOISE_PATTERNS = {
     "记住网站域名www\\S+com",
     "天才一秒记住\\S+最快更新",
@@ -39,44 +43,19 @@ local CONTENT_NOISE_PATTERNS = {
     "章节报错[^\\n]*",
 }
 
--- 章节列表过滤:跨域且非 /book/ 路径的链接视为非章节(参考 JS 原逻辑)
--- 例如外站广告链接:href 含 // 但不含 /book/ 子串的直接跳过
-local function isChapterLink(href)
-    if not href or href == "" then return false end
-    if not href:find(".html", 1, true) then return false end
-    if href:find("//", 1, true) and not href:find("/book/", 1, true) then
-        return false
-    end
-    return true
-end
-
 -- =====================================================================
--- 工具:字符串处理
+-- 工具
 -- =====================================================================
 
---- 去除首尾空白(含全角空格 U+3000 / 不间断空格 U+00A0)
---- @param s any 输入字符串
---- @return string
-local function trim(s)
-    if not s or s == "" then return "" end
-    s = tostring(s)
-    s = s:gsub("^%s+", ""):gsub("%s+$", "")
-    s = s:gsub("^\227\128\128+", ""):gsub("\227\128\128+$", "")
-    s = s:gsub("^\194\160+", ""):gsub("\194\160+$", "")
-    return s
+local function trim(value)
+    return lime.text.trim(tostring(value or ""))
 end
 
---- 把可能的相对 URL 拼成绝对 URL
---- 规则:
----   1) 已是 http(s):// 开头 → 原样返回
----   2) 以 / 开头 → 拼 BASE
----   3) 其它相对路径 → 拼 base 的最后一段目录(参考 JS absUrl 语义)
---- @param url string?
---- @param base string?
---- @return string
+--- 把相对 URL 解析为绝对 URL；base 用于章节相对链接。
 local function absolutize(url, base)
-    if not url or url == "" then return url or "" end
-    if url:sub(1, 4) == "http" then return url end
+    url = url or ""
+    if url == "" or url:match("^https?://") then return url end
+    if url:sub(1, 2) == "//" then return "https:" .. url end
     if url:sub(1, 1) == "/" then return BASE .. url end
     local b = base or BASE
     local lastSlash = b:find("/[^/]*$")
@@ -84,487 +63,365 @@ local function absolutize(url, base)
     return b:sub(1, lastSlash) .. url
 end
 
--- =====================================================================
--- 工具:DOM 包装(我们的 lime.dom 只有 select/text/attr,没有 selectText/selectAttr/remove)
--- =====================================================================
-
---- lime.dom.select / selectAll 只接受 DomDocument,不能从 element 子树内查询。
---- 把 element 的 outerHTML 重新 parse 成 sub-doc 再 select,即可在 element 子树内做后代选择器。
-local function selectIn(itemEl, sel)
-    return lime.dom.select(lime.dom.parse(lime.dom.html(itemEl)), sel)
+--- 站点的冷会话会先返回 403 + JS 跳转页并下发 Cookie；宿主 CookieJar 已保存，
+--- 同一请求重试一次即可通过。搜索 POST 与普通 GET 共用这一处理。
+local function isChallenge(response)
+    return response.status == 403
+        and response.body
+        and response.body:find("window.location.href", 1, true) ~= nil
 end
 
---- 子树内 selectAll:返回 itemEl 子树内所有匹配 sel 的元素
-local function selectAllIn(itemEl, sel)
-    return lime.dom.selectAll(lime.dom.parse(lime.dom.html(itemEl)), sel)
-end
+local function request(method, url, body, headers)
+    local function send()
+        if method == "POST" then
+            return lime.http.post(url, body, headers)
+        end
+        return lime.http.get(url, headers)
+    end
 
---- 子树内 selectText:取 itemEl 子树内首个匹配 sel 的元素的 text
-local function selectInText(itemEl, sel)
-    local el = selectIn(itemEl, sel)
-    if not el then return "" end
-    local t = lime.dom.text(el)
-    return t or ""
-end
-
--- =====================================================================
--- 工具:HTTP 包装
--- =====================================================================
-
---- 首次访问若遇到站点会话初始化响应，由宿主保存 Cookie，再请求同一个 URL。
-local function httpGet(url)
-    local response = lime.http.get(url, GET_HEADERS)
-    if response.status == 403 and response.body and response.body:find("window.location.href", 1, true) then
-        lime.log.info("httpGet: retry after 403 js redirect challenge")
-        response = lime.http.get(url, GET_HEADERS)
+    local response = send()
+    if isChallenge(response) then
+        response = send()
     end
     if response.status < 200 or response.status >= 300 then
-        error({ code = 2006, message = "lime.http.get: HTTP " .. tostring(response.status) })
+        error({
+            code = 2006,
+            message = "lime.http." .. string.lower(method) .. ": HTTP " .. tostring(response.status),
+        })
     end
     return response.body
 end
 
---- POST 包装,失败 throw error;成功返 body
-local function httpPost(url, body, headers)
-    local response = lime.http.post(url, body, headers)
-    if response.status < 200 or response.status >= 300 then
-        error({ code = 2006, message = "lime.http.post: HTTP " .. tostring(response.status) })
-    end
-    return response.body
+local function get(url)
+    return request("GET", url, nil, GET_HEADERS)
 end
 
--- =====================================================================
--- 工具:章节正文清理
--- =====================================================================
-
---- 清理章节正文里的固定格式噪声(6 类站点嵌入推广文案)
---- @param s string
---- @return string
-local function stripContentNoise(s)
-    if not s or s == "" then return s end
-    for _, pat in ipairs(CONTENT_NOISE_PATTERNS) do
-        s = lime.text.regexReplace(s, pat, "")
-    end
-    return s
+local function post(url, body, headers)
+    return request("POST", url, body, headers)
 end
 
---- 把章节正文 HTML 片段清理为纯文本
---- 注:lime.dom.text(el) 走 scraper,天然不输出 script/style 的文本内容,
---- 所以不需要 legado.dom.remove(el, 'script, style') 这步
---- @param html string 原文 HTML 片段
---- @return string cleaned 纯文本(按段保留 \n)
+--- 跨域且非 /book/ 路径的 .html 链接视为广告(参考站点章节列表结构)。
+local function isChapterLink(href)
+    if not href or href == "" or not href:find(".html", 1, true) then return false end
+    return not href:find("//", 1, true) or href:find("/book/", 1, true) ~= nil
+end
+
+--- 清理章节正文里的固定格式噪声。
+local function stripContentNoise(text)
+    for _, pattern in ipairs(CONTENT_NOISE_PATTERNS) do
+        text = lime.text.regexReplace(text, pattern, "")
+    end
+    return text
+end
+
+--- 章节正文 HTML 片段转为纯文本；lime.dom.text 会忽略 script/style。
 local function cleanChapterContent(html)
     if not html or html == "" then return "" end
-    local s = html
-    s = lime.text.regexReplace(s, "<br ?/?>", "\n")
-    s = lime.text.regexReplace(s, "<[^>]+>", "")
-    s = lime.text.replace(s, "&emsp;", "    ")
-    s = lime.text.replace(s, "&nbsp;", " ")
-    s = lime.text.replace(s, "&amp;", "&")
-    s = lime.text.replace(s, "&lt;", "<")
-    s = lime.text.replace(s, "&gt;", ">")
-    s = lime.text.replace(s, "&quot;", '"')
-    s = lime.text.replace(s, "&#39;", "'")
-    s = stripContentNoise(s)
-    -- 折叠 3 个以上连续换行为 2 个
-    s = lime.text.regexReplace(s, "\n{3,}", "\n\n")
-    return s
+    local text = lime.text.regexReplace(html, "<br ?/?>", "\n")
+    text = lime.text.regexReplace(text, "<[^>]+>", "")
+    text = lime.text.replace(text, "&emsp;", "    ")
+    text = lime.text.replace(text, "&nbsp;", " ")
+    text = lime.text.replace(text, "&amp;", "&")
+    text = lime.text.replace(text, "&lt;", "<")
+    text = lime.text.replace(text, "&gt;", ">")
+    text = lime.text.replace(text, "&quot;", '"')
+    text = lime.text.replace(text, "&#39;", "'")
+    return lime.text.regexReplace(stripContentNoise(text), "\n{3,}", "\n\n")
 end
 
---- 按段落拆分纯文本,trim 后过滤空段,产出段落数组
---- @param text string
---- @return string[] 每段一个非空段落
+--- 按段拆分纯文本；lime.text.trim 会移除 CR 与全角空白。
 local function splitParagraphs(text)
     local out = {}
-    if not text or text == "" then return out end
-    local normalized = lime.text.replace(lime.text.replace(text, "\r\n", "\n"), "\r", "\n")
-    for _, para in ipairs(lime.text.split(normalized, "\n")) do
-        para = trim(para)
-        if para ~= "" then
-            out[#out + 1] = para
+    for _, paragraph in ipairs(lime.text.split(text or "", "\n")) do
+        paragraph = trim(paragraph)
+        if paragraph ~= "" then
+            out[#out + 1] = paragraph
         end
     end
     return out
 end
 
--- =====================================================================
--- 工具:数据映射(输出 ResourceDetailVO)
--- =====================================================================
-
---- 通用 BookItem 构造器(对应 ResourceDetailVO,必填 name/author/url/chapterCount)
-local function buildBookItem(name, author, bookUrl, coverImageUrl, lastChapter, opts)
+--- 构造 ResourceDetailVO；id 与 url 同为规范书籍地址。
+local function buildBookItem(name, author, bookUrl, coverUrl, lastChapter, opts)
     opts = opts or {}
     return {
-        name          = trim(name),
-        author        = trim(author or ""),
-        url           = bookUrl,
-        cover         = coverImageUrl and coverImageUrl ~= "" and { url = coverImageUrl } or nil,
-        intro         = opts.intro or "",
-        latestChapter = trim(lastChapter or ""),
-        chapterCount  = opts.chapterCount or 0,
-        wordCount     = opts.wordCount or 0,
+        id = bookUrl,
+        name = trim(name),
+        author = trim(author),
+        url = bookUrl,
+        cover = coverUrl ~= nil and coverUrl ~= "" and { url = coverUrl } or nil,
+        intro = opts.intro or "",
+        latestChapter = trim(lastChapter),
         latestChapterUrl = opts.latestChapterUrl or "",
-        kind          = opts.kind or "",
+        kind = opts.kind or "",
+        chapterCount = opts.chapterCount or 0,
+        wordCount = opts.wordCount or 0,
         latestUpdateTime = opts.latestUpdateTime,
     }
 end
 
---- 从书籍详情页 HTML 中提取 og: meta 信息
---- @param html string
---- @return table 包含 name/author/coverImageUrl/intro/kind/lastChapter 字段
-local function parseBookInfoHtml(html)
-    local result = {
-        name             = "",
-        author           = "",
-        coverImageUrl    = "",
-        intro            = "",
-        kind             = "",
-        lastChapter      = "",
-        latestUpdateTime = nil
-    }
-    if not html or html == "" then return result end
-
-    local function tryMatch(pattern, target)
-        local m = html:match(pattern)
-        if m and m ~= "" then result[target] = m end
+--- 读取首个非空 og: meta 内容。
+local function metaContent(html, names)
+    for _, name in ipairs(names) do
+        local value = html:match('<meta property="og:' .. name .. '" content="([^"]*)"')
+        if value and value ~= "" then return value end
     end
-
-    -- 每个字段有多个候选 og: 标签,按优先级尝试
-    local function trySet(key, patterns)
-        if result[key] ~= "" then return end
-        for _, pat in ipairs(patterns) do
-            tryMatch(pat, key)
-            if result[key] ~= "" then break end
-        end
-    end
-
-    trySet("name", {
-        '<meta property="og:novel:book_name" content="([^"]+)"',
-        '<meta property="og:title" content="([^"]+)"',
-    })
-    trySet("author", {
-        '<meta property="og:novel:author" content="([^"]+)"',
-    })
-    trySet("coverImageUrl", {
-        '<meta property="og:image" content="([^"]+)"',
-    })
-    trySet("intro", {
-        '<meta property="og:description" content="([^"]+)"',
-    })
-    trySet("kind", {
-        '<meta property="og:novel:category" content="([^"]+)"',
-    })
-    trySet("lastChapter", {
-        '<meta property="og:novel:latest_chapter_name" content="([^"]+)"',
-    })
-
-    -- 更新时间:og:novel:update_time 内容格式为 "YYYY-MM-dd HH:mm"(北京时间)
-    local updateTimeRaw = html:match('<meta property="og:novel:update_time" content="([^"]+)"')
-    if updateTimeRaw and updateTimeRaw ~= "" then
-        local ts, err = lime.time.parse_offset("YYYY-MM-dd HH:mm", updateTimeRaw, TZ_OFFSET)
-        if ts then
-            result.latestUpdateTime = ts
-        end
-    end
-
-    if result.name == "" then result.name = "未知书名" end
-    if result.author == "" then result.author = "未知作者" end
-    return result
+    return ""
 end
 
---- 从 li 列表里解析书
---- @param doc userdata DomDocument
---- @param defaultKind string 当 span.s1 缺失时的默认 kind
---- @param isSearch boolean 搜索 vs 发现:作者 span 节点不同
----   搜索:span.s4 = 作者
----   发现:span.s5 = 作者,fallback span.s4
---- @return table[] ResourceDetailVO 数组
-local function parseBooks(doc, defaultKind, isSearch)
-    local items = lime.dom.selectAll(doc, "li")
+local function parseBookInfoHtml(html)
+    if not html or html == "" then return nil end
+    local info = {
+        name = metaContent(html, { "novel:book_name", "title" }),
+        author = metaContent(html, { "novel:author" }),
+        coverImageUrl = metaContent(html, { "image" }),
+        intro = metaContent(html, { "description" }),
+        kind = metaContent(html, { "novel:category" }),
+        lastChapter = metaContent(html, { "novel:latest_chapter_name" }),
+    }
+    local updateTime = metaContent(html, { "novel:update_time" })
+    if updateTime ~= "" then
+        info.latestUpdateTime = lime.time.parse_offset("YYYY-MM-dd HH:mm", updateTime, TZ_OFFSET)
+    end
+    return info
+end
+
+--- 搜索页与分类页共用 ul.txt-list > li 及 span.s1..s5 结构。
+--- row5 的 s4 是作者、s5 是更新时间；row3 只有 s5 作者，因此 s4 优先、s5 兜底。
+local function parseBooks(doc, selector)
+    local items = lime.dom.selectAll(doc, selector or "ul.txt-list > li")
     if not items or #items == 0 then return {} end
 
-    local books = {}
-    local seen = {}
+    local books, seen = {}, {}
     for _, liEl in ipairs(items) do
-        local kind = selectInText(liEl, "span.s1") or defaultKind or ""
-        kind = kind:gsub("^%[", ""):gsub("%]$", "")
-
-        -- 书名 link:span.s2 a
-        local titleEl = selectIn(liEl, "span.s2 a")
-        if not titleEl then goto continue end
-
-        local href = lime.dom.attr(titleEl, "href") or ""
-        local name = lime.dom.text(titleEl) or ""
-        if name == "" or href == "" then goto continue end
-
-        local author = ""
-        if isSearch then
-            author = selectInText(liEl, "span.s4")
-        else
-            author = selectInText(liEl, "span.s5")
-            if author == "" then
-                author = selectInText(liEl, "span.s4")
+        local sub = lime.dom.parse(lime.dom.html(liEl))
+        local titleEl = lime.dom.select(sub, "span.s2 a")
+        if titleEl then
+            local name = trim(lime.dom.text(titleEl))
+            local href = lime.dom.attr(titleEl, "href") or ""
+            local url = absolutize(href)
+            if name ~= "" and href ~= "" and not seen[url] then
+                seen[url] = true
+                local kindEl = lime.dom.select(sub, "span.s1")
+                local kind = trim(kindEl and lime.dom.text(kindEl) or "")
+                kind = kind:gsub("^%[", ""):gsub("%]$", "")
+                local authorEl = lime.dom.select(sub, "span.s4") or lime.dom.select(sub, "span.s5")
+                books[#books + 1] = buildBookItem(
+                    name,
+                    authorEl and lime.dom.text(authorEl) or "",
+                    url,
+                    "",
+                    "",
+                    { kind = kind }
+                )
             end
         end
-
-        local bookUrl = absolutize(href)
-        if not seen[bookUrl] then
-            seen[bookUrl] = true
-            books[#books + 1] = buildBookItem(
-                name, author, bookUrl, "", "",
-                { kind = kind ~= "" and kind or (defaultKind or "小说") }
-            )
-        end
-        ::continue::
     end
     return books
 end
 
---- 普通搜索表单使用 GBK 百分号编码，直接提交，无须预热。
+--- 普通搜索表单使用 GBK 百分号编码；UTF-8 编码会被站点当作不同关键词。
 local function searchKeyword(keyword)
-    local encodedKeyword = lime.crypto.urlEncodeWithCharset(keyword, "gbk")
+    local encodedKeyword, encodeError = lime.crypto.urlEncodeWithCharset(keyword, "gbk")
     if not encodedKeyword then
-        error("搜索词 GBK 编码失败")
+        error("搜索词编码失败: " .. tostring(encodeError))
     end
-    local html = httpPost(SEARCH_URL, "searchkey=" .. encodedKeyword, SEARCH_HEADERS)
-    return parseBooks(lime.dom.parse(html), "", true)
+
+    local html = post(SEARCH_URL, "searchkey=" .. encodedKeyword, SEARCH_HEADERS)
+    local errorReason = html:match("错误原因：([^<]+)")
+    if errorReason then
+        error(trim(errorReason))
+    end
+    return parseBooks(lime.dom.parse(html))
 end
 
 -- =====================================================================
--- 资源详情 resourceInfo(bookUrl)
+-- 能力
 -- =====================================================================
 
 local function resourceInfo(bookUrl)
-
     local fullUrl = absolutize(bookUrl)
-    local html = httpGet(fullUrl)
-
-    local info = parseBookInfoHtml(html)
-    if not info or info.name == "" then
+    local info = parseBookInfoHtml(get(fullUrl))
+    if not info or trim(info.name) == "" then
         error("未找到资源详情")
     end
     return buildBookItem(
-        info.name, info.author, fullUrl,
+        info.name,
+        info.author,
+        fullUrl,
         absolutize(info.coverImageUrl),
         info.lastChapter,
         {
-            intro        = info.intro,
-            kind         = info.kind ~= "" and info.kind or "小说",
-            chapterCount = 0, -- 详情页无完整目录数,由 library.rs 入库时按 chapterList 实际数量回填
-            wordCount    = 0,
+            intro = info.intro,
+            kind = info.kind ~= "" and info.kind or "小说",
             latestUpdateTime = info.latestUpdateTime,
         }
     )
 end
 
--- =====================================================================
--- 章节列表 chapterList(bookUrl)
--- =====================================================================
-
 local function chapterList(bookUrl)
-
     local fullUrl = absolutize(bookUrl)
-    local html = httpGet(fullUrl)
-
-    local doc = lime.dom.parse(html)
-    local container = lime.dom.select(doc, "#section-list")
-    local anchors = container and selectAllIn(container, "a") or lime.dom.selectAll(doc, "a")
+    local doc = lime.dom.parse(get(fullUrl))
+    local anchors = lime.dom.selectAll(doc, "#section-list a")
+    if not anchors or #anchors == 0 then
+        anchors = lime.dom.selectAll(doc, "a")
+    end
     if not anchors or #anchors == 0 then
         error("未找到章节列表")
     end
 
-    local chapters = {}
-    local seen = {}
+    local chapters, seen = {}, {}
     for _, aEl in ipairs(anchors) do
         local href = lime.dom.attr(aEl, "href") or ""
-        local name = lime.dom.text(aEl) or ""
-        if not isChapterLink(href) then goto continue end
-        local chUrl = absolutize(href, fullUrl)
-        if not seen[chUrl] then
-            seen[chUrl] = true
-            chapters[#chapters + 1] = {
-                id    = chUrl,
-                name  = trim(name),
-                url   = chUrl,
-                index = #chapters + 1,
-            }
+        if isChapterLink(href) then
+            local chapterUrl = absolutize(href, fullUrl)
+            if not seen[chapterUrl] then
+                seen[chapterUrl] = true
+                chapters[#chapters + 1] = {
+                    id = chapterUrl,
+                    name = trim(lime.dom.text(aEl)),
+                    url = chapterUrl,
+                    index = #chapters + 1,
+                }
+            end
         end
-        ::continue::
     end
     if #chapters == 0 then
         error("未找到章节列表")
     end
-    lime.log.info("chapterList: count=" .. #chapters)
     return { chapters = chapters }
 end
 
--- =====================================================================
--- 章节正文 chapterContent(chapterUrl)
--- 返回 ChapterBlock[]:每段一个 txt 块(前端 1 块 = 1 个 scroller item)
--- 错误处理:error("<消息>") 抛出,backend 映成 1101(见 Plugin.md §2.6)
--- =====================================================================
-
 local function chapterContent(request)
-    local chapterUrl = request.chapter.url
-
-    local fullUrl = absolutize(chapterUrl)
-    local html = httpGet(fullUrl)
-
-    local doc = lime.dom.parse(html)
-    -- 主内容容器优先 #content,fallback .content
-    local contentEl = lime.dom.select(doc, "#content")
-    if not contentEl then
-        contentEl = lime.dom.select(doc, ".content")
-    end
+    local fullUrl = absolutize(request.chapter.url)
+    local doc = lime.dom.parse(get(fullUrl))
+    local contentEl = lime.dom.select(doc, "#content") or lime.dom.select(doc, ".content")
     if not contentEl then
         error("正文节点不存在")
     end
 
-    -- scraper text() 不输出 script/style 文本,无需 legado.dom.remove
-    local rawHtml = lime.dom.html(contentEl)
-    local cleaned = cleanChapterContent(rawHtml)
-
-    local paragraphs = splitParagraphs(cleaned)
+    local paragraphs = splitParagraphs(cleanChapterContent(lime.dom.html(contentEl)))
     if #paragraphs == 0 then
         error("章节内容为空")
     end
-    -- 首段通常是重复的章节标题,过滤掉
+    -- 首段通常是重复的章节标题。
     if #paragraphs > 1 then
         table.remove(paragraphs, 1)
     end
 
     local blocks = {}
-    for _, para in ipairs(paragraphs) do
+    for index, text in ipairs(paragraphs) do
         blocks[#blocks + 1] = {
-            id = "text-" .. tostring(#blocks + 1),
+            id = "text-" .. index,
             type = "text",
-            text = para,
+            text = text,
         }
     end
-
     return { blocks = blocks }
 end
 
--- =====================================================================
--- 探索页筛选声明 explore.schema — 可选
--- 发现只读取分类首页，显式声明 supportsPagination = false
--- =====================================================================
-
 local function exploreSchema()
-    local options = {}
-    for _, c in ipairs(CATEGORIES) do
-        options[#options + 1] = { field = c.field, label = c.label }
-    end
     return {
-        paginationMode = "none",
+        paginationMode = "page",
         filters = {
             {
-                field   = "category",
-                label   = "分类",
-                type    = "single",
+                field = "category",
+                label = "分类",
+                type = "single",
                 default = CATEGORIES[1].field,
-                options = options,
+                options = CATEGORY_OPTIONS,
             },
         },
     }
 end
 
--- =====================================================================
--- 普通全局搜索 search({ keyword, page })
--- =====================================================================
-
 local function search(query)
     query = query or {}
     if (tonumber(query.page) or 1) > 1 then return { records = {} } end
     local keyword = trim(query.keyword or "")
+    if keyword == "" then return { records = {} } end
     return { records = searchKeyword(keyword) }
 end
 
--- =====================================================================
--- 发现页浏览 browse({ filters, page })
--- 发现只读取分类首页。
--- =====================================================================
-
+--- 分类首页取整页；后续页取站点列表页，只解析分页列表，避免重复“最新入库”。
 local function browse(query)
     query = query or {}
-    if (tonumber(query.page) or 1) > 1 then return { records = {} } end
+    local page = math.max(1, math.floor(tonumber(query.page) or 1))
     local filters = query.filters or {}
-    local category = filters.category or CATEGORIES[1].field
-    local html = httpGet(BASE .. "/" .. category .. "/")
-    return { records = parseBooks(lime.dom.parse(html), "", false) }
-end
-
--- =====================================================================
--- 按能力契约冒烟检测，逐项返回 passed / failed / blocked。
--- =====================================================================
-
-local function test(request)
-    local results, records, info, catalog = {}, nil, nil, nil
-    local function run(entry, fn)
-        local value = fn()
-        results[#results + 1] = { entry = entry, status = "passed", message = "可用" }
-        return value
+    local category = CATEGORIES[1]
+    for _, item in ipairs(CATEGORIES) do
+        if item.field == filters.category then
+            category = item
+            break
+        end
     end
-    records = run("search", function() local value = search({ keyword = "小说", page = 1 }).records; if #value == 0 then error("搜索无结果") end; return value end)
-    info = run("resourceInfo", function() return resourceInfo(records[1].url) end)
-    catalog = run("chapterList", function() return chapterList(info.url) end)
-    if not catalog.chapters or not catalog.chapters[1] then error("目录没有可检测的章节") end
-    run("chapterContent", function() return chapterContent({ resource = { url = info.url }, chapter = catalog.chapters[1] }) end)
-    run("explore", exploreSchema)
-    return results
-end
-
-
--- 资源身份由来源明确提供，此来源使用规范 URL 作为稳定 id。
-local function resourceRecord(record)
-    record.id = record.url
-
-    return record
-end
-
-local function searchResources(query)
-    local page = search(query)
-    for _, record in ipairs(page.records) do resourceRecord(record) end
-    return page
-end
-
-local function browseResources(query)
-    local page = browse(query)
-    for _, record in ipairs(page.records) do resourceRecord(record) end
-    return page
+    if page == 1 then
+        return { records = parseBooks(lime.dom.parse(get(BASE .. "/" .. category.field .. "/"))) }
+    end
+    local url = BASE .. "/list/" .. category.listId .. "_" .. page .. ".html"
+    return { records = parseBooks(lime.dom.parse(get(url)), "ul.txt-list-row5 > li") }
 end
 
 local function describeResource(request)
-    local record = resourceRecord(resourceInfo(request.resource.url))
+    local record = resourceInfo(request.resource.url)
     record.id = request.resource.id
     return record
 end
 
 local function listResourceChapters(request)
-    return chapterList(request.resource.url, { routeId = request.routeId })
+    return chapterList(request.resource.url)
+end
+
+-- =====================================================================
+-- 冒烟检测
+-- =====================================================================
+
+local function test()
+    local results = {}
+    local function run(entry, fn)
+        local value = fn()
+        results[#results + 1] = { entry = entry, status = "passed", message = "可用" }
+        return value
+    end
+
+    local records = run("search", function()
+        local value = search({ keyword = "小说", page = 1 }).records
+        if #value == 0 then error("搜索无结果") end
+        return value
+    end)
+    local info = run("resourceInfo", function() return resourceInfo(records[1].url) end)
+    local catalog = run("chapterList", function() return chapterList(info.url) end)
+    if not catalog.chapters or not catalog.chapters[1] then
+        error("目录没有可检测的章节")
+    end
+    run("chapterContent", function()
+        return chapterContent({ resource = { url = info.url }, chapter = catalog.chapters[1] })
+    end)
+    run("explore", exploreSchema)
+    return results
 end
 
 return {
-    kind = "resource",
+    kind = "Novel",
     apiVersion = 1,
     manifest = {
         name = "奇书网",
         package = "com.lime.ai.qishuxia",
-        version = "0.1.0",
+        version = "0.1.2",
         author = "ai",
         description = "奇书网 - 好看的小说大全免费在线阅读和 txt 下载",
         homepage = "https://www.qishuxia.com",
         logo = "https://www.qishuxia.com/favicon.ico",
     },
-    requires = { "crypto", "dom", "http", "log", "text", "time" },
+    requires = { "crypto", "dom", "http", "text", "time" },
 
     capabilities = {
-        content = "novel",
-        search = searchResources,
+        searchPaginationMode = "none",
+        search = search,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,
         chapterContent = chapterContent,
-        explore = browseResources,
+        explore = browse,
         exploreSchema = exploreSchema,
     },
     hooks = {

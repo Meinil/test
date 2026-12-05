@@ -354,7 +354,7 @@ local function settings_action(operation)
 end
 
 return {
-    apiVersion = 1, kind = "storage",
+    apiVersion = 1, kind = "Storage",
     manifest = {
         name = "WebDAV",
         package = "lime.storage.webdav",

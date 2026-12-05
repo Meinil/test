@@ -329,7 +329,7 @@ local function test()
 end
 
 return {
-    kind = "tts",
+    kind = "Tts",
     apiVersion = 1,
     manifest = {
         name = "Edge朗读",

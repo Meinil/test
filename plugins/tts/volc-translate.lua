@@ -508,7 +508,7 @@ local function test()
 end
 
 return {
-    kind = "tts",
+    kind = "Tts",
     apiVersion = 1,
     manifest = {
         name = "火山翻译",

@@ -506,7 +506,7 @@ local function invokeSettings(request)
 end
 
 return {
-    kind = "resource",
+    kind = "Video",
     apiVersion = 1,
     manifest = {
         name = "布布影视",
@@ -520,7 +520,7 @@ return {
     requires = { "browser", "crypto", "http", "json", "storage", "time" },
 
     capabilities = {
-        content = "video",
+
         search = searchResources,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,

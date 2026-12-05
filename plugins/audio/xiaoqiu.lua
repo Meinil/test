@@ -303,7 +303,7 @@ local function listResourceChapters(request)
 end
 
 return {
-    kind = "resource",
+    kind = "Audio",
     apiVersion = 1,
     manifest = {
         name = "小秋音乐",
@@ -315,7 +315,7 @@ return {
     requires = { "crypto", "http", "json", "log" },
 
     capabilities = {
-        content = "audio",
+
         search = searchResources,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,

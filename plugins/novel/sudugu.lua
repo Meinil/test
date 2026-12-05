@@ -26,8 +26,8 @@ local CHAPTER_BLACKLIST = {
 -- 发现页分类；field 同时用于 URL 构造。
 local CATEGORIES = {
     { field = "recent", label = "最近更新" },
-    { field = "top", label = "总排行榜" },
-    { field = "quanben", label = "完本排行" },
+    { field = "top", label = "阅读排行" },
+    { field = "quanben", label = "完结小说" },
     { field = "1", label = "玄幻小说" },
     { field = "2", label = "仙侠小说" },
     { field = "3", label = "都市小说" },
@@ -44,6 +44,12 @@ local CATEGORIES = {
     { field = "14", label = "官场小说" },
     { field = "15", label = "武侠小说" },
     { field = "16", label = "现实小说" },
+}
+
+-- 这些分类只有一页：服务端即使给出翻页链接，后续页也返回同一批内容。
+local SINGLE_PAGE_CATEGORIES = {
+    recent = true,
+    top = true,
 }
 
 -- 章节正文中单独成段的站点提示，按整段精确匹配，避免误删正文。
@@ -70,13 +76,22 @@ local NOISE_PARAGRAPHS = {
     ["101??????.??????全手打无错站"] = true,
 }
 
--- 站点提示按完整句式匹配；只处理整段，正文中的普通引用保持原样。
-local NOISE_PATTERNS = {
-    "^更新不易.-看最新章节$",
-    "^更新不易.-看最新无错章节$",
-    "^更新不易.-最新小说章节$",
-    "^本章节未完.-请订阅$",
-}
+-- 站点提示和广告行统一用 Rust 正则匹配；只处理整段，正文中的普通引用保持原样。
+local NOISE_LINE_PATTERN = "(?i)" .. table.concat({
+    "^更新不易.*?看最新章节$",
+    "^更新不易.*?看最新无错章节$",
+    "^更新不易.*?最新小说章节$",
+    "^本章节未完.*?请订阅$",
+    -- 101??????.????? / ????????????.?????? / ①?①???.??? / 101kan.com
+    "(?:[0-9]{2,}|[①-⑳]|[?？])[?？0-9A-Za-z①-⑳]{1,}\\.[?？A-Za-z]{2,}",
+    "全\\s*手\\s*打\\s*无\\s*错\\s*站",
+    "本\\s*书\\s*首\\s*发",
+    "更\\s*新\\s*不\\s*易[，,\\s]*记\\s*得\\s*分\\s*享\\s*网",
+    "全\\s*网\\s*最\\s*快\\s*小\\s*说\\s*站",
+    "记\\s*住\\s*我\\s*们\\s*网",
+    "读\\s*者\\s*记.{0,20}域\\s*名",
+    "请\\s*记\\s*住.*网\\s*站.*观\\s*看\\s*最\\s*快\\s*的\\s*章\\s*节\\s*更\\s*新",
+}, "|")
 
 -- 101 推广语可能插在正文句间，按原文整体删除。
 local INLINE_NOISE_TEXT = "（请记住101??????.??????网站，观看最快的章节更新）"
@@ -228,15 +243,12 @@ local function applyReplacementRules(text)
     return text
 end
 
---- 整段站点提示：精确匹配，或按固定句式去掉句末标点后匹配。
+--- 整段站点提示：精确匹配，或按完整句式 / 广告正则匹配。
 local function isNoiseParagraph(paragraph)
     if NOISE_PARAGRAPHS[paragraph] then return true end
     local hint = paragraph:gsub("[!%.]$", ""):gsub("！$", ""):gsub("。$", "")
     if NOISE_PARAGRAPHS[hint] then return true end
-    for _, pattern in ipairs(NOISE_PATTERNS) do
-        if hint:match(pattern) then return true end
-    end
-    return false
+    return lime.text.regexFind(hint, NOISE_LINE_PATTERN) ~= nil
 end
 
 -- 标题比较忽略 Unicode 空白与零宽字符。
@@ -618,19 +630,23 @@ local function chapterContent(request)
     return { blocks = blocks }
 end
 
-local function exploreSchema()
+local function exploreSchema(request)
+    local filters = request and request.filters or {}
+    local category = tostring(filters.category or "recent")
     local options = {}
-    for _, category in ipairs(CATEGORIES) do
-        options[#options + 1] = { field = category.field, label = category.label }
+    for _, item in ipairs(CATEGORIES) do
+        options[#options + 1] = { field = item.field, label = item.label }
     end
     return {
-        paginationMode = "page",
+        paginationMode = SINGLE_PAGE_CATEGORIES[category] and "none" or "page",
         filters = {
             {
                 field = "category",
                 label = "分类",
                 type = "single",
                 default = "recent",
+                -- 分类切换后重算 paginationMode。
+                reloadOnChange = true,
                 options = options,
             },
         },
@@ -644,11 +660,10 @@ local function explore(query)
     local page = query.page or 1
 
     local url
+    if SINGLE_PAGE_CATEGORIES[category] and page > 1 then return { records = {} } end
     if category == "recent" then
-        url = BASE .. "/top/lastupdate/" .. page .. ".html"
+        url = BASE .. "/top/lastupdate/1.html"
     elseif category == "top" then
-        -- 总排行榜只有一页。
-        if page > 1 then return { records = {} } end
         url = BASE .. "/top.html"
     elseif category == "quanben" then
         url = BASE .. "/quanben/" .. page .. ".html"
@@ -672,7 +687,7 @@ local function settingsList()
         type = "dialog",
         icon = "Settings",
         persist = false,
-        description = "开启后会替换「」引号、过滤站点水印并去除首段重复的章节标题；关闭后保留原文。",
+        description = "剔除广告净化",
         fields = {{
             field = "enabled",
             label = "替换净化",
@@ -736,7 +751,7 @@ end
 
 return {
     apiVersion = 1,
-    kind = "resource",
+    kind = "Novel",
     manifest = {
         name = "速读谷",
         package = "com.lime.ai.sudugu",
@@ -748,7 +763,7 @@ return {
     },
     requires = { "crypto", "dom", "http", "storage", "text", "time" },
     capabilities = {
-        content = "novel",
+
         search = search,
         resourceInfo = resourceInfo,
         chapterList = chapterList,

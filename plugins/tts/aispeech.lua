@@ -159,7 +159,7 @@ local function synthesize(request)
             .. "?voiceId=" .. query_escape(selected.id)
             .. "&text=" .. query_escape(part)
             .. "&speed=" .. speed
-            .. "&volume=2&audioType=mp3&mp3Quality=high&sampleRate=16000"
+            .. "&volume=100&audioType=mp3&mp3Quality=high&sampleRate=16000"
         local response = lime.http.get(url, nil, { responseType = "bytes" })
         if response.status ~= 200 then
             error({ code = 2006, message = "思必驰合成失败，HTTP " .. tostring(response.status) })
@@ -193,13 +193,12 @@ local function test()
     local audio_ok = ok and is_mp3(sound.data)
     return {
         { entry = "voices", status = "passed", message = "读取到 " .. tostring(#voice_rows) .. " 个思必驰音色" },
-        { entry = "synthesize", status = audio_ok and "passed" or "failed",
-            message = audio_ok and "收到思必驰 MP3 音频" or "思必驰合成失败" },
+        { entry = "synthesize", status = audio_ok and "passed" or "failed", message = audio_ok and "收到思必驰 MP3 音频" or "思必驰合成失败" },
     }
 end
 
 return {
-    kind = "tts",
+    kind = "Tts",
     apiVersion = 1,
     manifest = {
         name = "思必驰",

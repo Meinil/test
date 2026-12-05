@@ -7,72 +7,72 @@
     {
       "name": "小秋音乐",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/audio/xiaoqiu.lua",
-      "hash": "ac6a0783164622d7261cb1162c32d96fcddd964c8dd44ae60a27cd7098d562be"
+      "hash": "95fe7c661587857e94acced4a9c5b00608263d349b9cb8ceedf9012bcac45277"
     },
     {
       "name": "japaneseasmr",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/audio/japaneseasmr.lua",
-      "hash": "1aab0664c496698c8175717a61cfa606dc4bab38743a5cf1034042b4cd40bc3c"
+      "hash": "289ca3ebdbe01bfe0d23a20097750ceacc69709522bfe938e38b8fb672e114ae"
     },
     {
       "name": "Picacg",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/comic/picacg.lua",
-      "hash": "f3ab805806c7444ff167adac9a8feac534485512a85bb2e9fc4d0b7c4de2ccfd"
+      "hash": "15eb8c8eb5ff5404aa36f01a2e9c7fd613afcfce5d2c994a7d3a30f64f7dd7fc"
     },
     {
       "name": "爱丽丝书屋",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/alicesw.lua",
-      "hash": "26a089411e5feb9ee817cc42dff65b1e2662b1c9ff6d01bcf3a010239d2e17dd"
+      "hash": "fc1be6dd4faf619fdf6e836ec410460d375ae318241735230d28aca2739c1050"
     },
     {
       "name": "奇书网",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/qishuxia.lua",
-      "hash": "22c360a2c16bc6982f2cb4a3d0186d0ad030b299a11082e396ac6981c76a000a"
+      "hash": "36aff9ff4ae9001909af839dd06fc37a611371b6898dcba765210ea2a797718c"
     },
     {
       "name": "速读谷",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/novel/sudugu.lua",
-      "hash": "bd91d888b592f2a2f45681ca2faf24f6faf0fddd0b5ce5951ac45b110ded51f1"
+      "hash": "1217202b0f62c2fa427c31257a156a60baa84c367d904e88cb14b7dce946871c"
     },
     {
       "name": "布布影视",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/video/bbys.lua",
-      "hash": "6a6483f0843cdc702e2c8f0f82db87c14fdd4db444d5defc0f784fe109ed8c94"
+      "hash": "4d97c8586eb570a40c6ab71372cc3215939a8b4d466b1179fddcad37c85553ed"
     },
     {
       "name": "Jable TV",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/video/jable.lua",
-      "hash": "bfe46c53053aa2d5bec7de9c176cef8d4816001d2af8a4b2f62bfe861ad94d90"
+      "hash": "ea4809043323dcb1f930a54b8e9b3757e4c14587ef40aad631375b1c8809247d"
     },
     {
       "name": "Edge朗读",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/edge-read-aloud.lua",
-      "hash": "800a5c5d59c16d4ffefa6c0fe7e0b961e91d25933ba4a5d146892d831c4a39a1"
+      "hash": "fa8ffb5e857fdf31ea469d4ea0af39c66482814cd01e0617c4d679bf270f0c74"
     },
     {
       "name": "思必驰朗读",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/aispeech.lua",
-      "hash": "707c527d2219cacceadeb2b5d8039eaec4a358faebf1194487a2fc63a25c1137"
+      "hash": "e599296f08d252aabcbee41badc6a3be4ae3a084be0589c22bf36033555f2985"
     },
     {
       "name": "Google翻译",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/google-translate.lua",
-      "hash": "cbdc14f427762d234ae0eda4d93cdff85b7cfb41c6c55311fc67f0c6f682a077"
+      "hash": "4f67e55ef105b9ec4e16180e7223687f7272b3006463437a69e8b7b367a7efba"
     },
     {
       "name": "Gemini朗读",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/gemini-tts.lua",
-      "hash": "58a67e1aeff452d8b1505fba6d47dafa80f8abf57912c865b31a6fb9b8ea3c68"
+      "hash": "d385caa78ba8dc3c72d0d53d63b635aa0cc0b3bd5be291b2a102423a541e0cc8"
     },
     {
       "name": "火山翻译朗读",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/tts/volc-translate.lua",
-      "hash": "3fe5b8545982f5e628a03b3a1bb51c2a5adcbd3a3bc9ed83f198309b31475f7b"
+      "hash": "ab7460edf8895ad67c754ae13f6055859d8c904d904b990fa921895c049d915f"
     },
     {
       "name": "WebDAV",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/storage/webdav.lua",
-      "hash": "006f5349026c1a717eb5ca366071d03211fc88d5b474986f52b62c1678184f96"
+      "hash": "ef2aba91da3fa5a316dd5a88ac84583a303600f57197dfd7d1d879e8dda936c8"
     }
   ]
 }

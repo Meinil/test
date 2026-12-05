@@ -731,7 +731,7 @@ local function invokeSettings(request)
 end
 
 return {
-    kind = "resource",
+    kind = "Comic",
     apiVersion = 1,
     manifest = {
         name = "Picacg",
@@ -745,7 +745,7 @@ return {
     requires = { "crypto", "http", "json", "log", "storage", "time" },
 
     capabilities = {
-        content = "comic",
+
         search = searchResources,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,

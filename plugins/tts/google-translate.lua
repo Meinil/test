@@ -237,13 +237,12 @@ local function test()
     local spoke = pcall(synthesize, { text = "这是一段语音试听。", voiceId = "zh-CN", language = "zh-CN" })
     return {
         { entry = "voices", status = "passed", message = "读取到 Google 翻译中文音色" },
-        { entry = "synthesize", status = spoke and "passed" or "failed",
-            message = spoke and "收到 Google 翻译合成音频" or "Google 翻译合成失败" },
+        { entry = "synthesize", status = spoke and "passed" or "failed", message = spoke and "收到 Google 翻译合成音频" or "Google 翻译合成失败" },
     }
 end
 
 return {
-    kind = "tts",
+    kind = "Tts",
     apiVersion = 1,
     manifest = {
         name = "Google翻译",

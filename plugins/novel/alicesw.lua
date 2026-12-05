@@ -653,7 +653,7 @@ local function test()
 end
 
 return {
-    kind = "resource",
+    kind = "Novel",
     apiVersion = 1,
     manifest = {
         name = "爱丽丝书屋",
@@ -666,7 +666,7 @@ return {
     requires = { "browser", "crypto", "dom", "http", "json", "storage", "text", "time" },
 
     capabilities = {
-        content = "novel",
+
         search = search,
         resourceInfo = resourceInfo,
         chapterList = chapterList,

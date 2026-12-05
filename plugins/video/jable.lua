@@ -494,7 +494,7 @@ local function listResourceChapters(request)
 end
 
 return {
-    kind = "resource",
+    kind = "Video",
     apiVersion = 1,
     manifest = {
         name = "Jable TV",
@@ -508,7 +508,7 @@ return {
     requires = { "browser", "crypto", "dom", "http", "storage", "time" },
 
     capabilities = {
-        content = "video",
+
         search = searchResources,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,

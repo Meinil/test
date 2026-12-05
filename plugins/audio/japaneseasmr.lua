@@ -609,7 +609,7 @@ local function listResourceChapters(request)
 end
 
 return {
-    kind = "resource",
+    kind = "Audio",
     apiVersion = 1,
     manifest = {
         name = "japaneseasmr",
@@ -623,7 +623,7 @@ return {
     requires = { "browser", "dom", "http", "log", "storage", "time" },
 
     capabilities = {
-        content = "audio",
+
         search = searchResources,
         resourceInfo = describeResource,
         chapterList = listResourceChapters,

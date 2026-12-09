@@ -753,11 +753,12 @@ return {
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
+    actions = {
+        list = settings,
+        run = invokeSettings,
+    },
+    test = test,
     hooks = {
-        settings = {
-            list = settings,
-            action = invokeSettings,
-        },
-        test = test,
+        beforeEnterReader = function(ctx) end,
     },
 }

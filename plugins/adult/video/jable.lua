@@ -516,7 +516,5 @@ return {
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
-    hooks = {
-        test = test,
-    },
+    test = test,
 }

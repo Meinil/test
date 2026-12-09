@@ -771,8 +771,6 @@ return {
         explore = explore,
         exploreSchema = exploreSchema,
     },
-    hooks = {
-        settings = { list = settingsList, action = settingsAction },
-        test = test,
-    },
+    actions = { list = settingsList, run = settingsAction },
+    test = test,
 }

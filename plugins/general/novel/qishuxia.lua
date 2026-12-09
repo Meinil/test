@@ -424,7 +424,5 @@ return {
         explore = browse,
         exploreSchema = exploreSchema,
     },
-    hooks = {
-        test = test,
-    },
+    test = test,
 }

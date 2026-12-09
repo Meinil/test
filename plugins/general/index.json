@@ -1,0 +1,58 @@
+{
+  "name": "Lime插件",
+  "icon": "https://raw.githubusercontent.com/Meinil/lime-tauri/main/apps/client/src-tauri/icons/icon.png",
+  "version": "0.3.0",
+  "kind": "plugin",
+  "entries": [
+    {
+      "name": "小秋音乐",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/audio/xiaoqiu.lua",
+      "hash": "3781a94f7514f9e9d0094c271971e974e950673e2a3b55e346421b8fca2f56a2"
+    },
+    {
+      "name": "奇书网",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/novel/qishuxia.lua",
+      "hash": "9cd772076d068634b4253c607492569c01af88565e5934a715eb1f78fe005210"
+    },
+    {
+      "name": "速读谷",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/novel/sudugu.lua",
+      "hash": "8df397459d0f4bd15478e6e3d667158c28708ad868492f56acf9c341e9b8f576"
+    },
+    {
+      "name": "布布影视",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/video/bbys.lua",
+      "hash": "93455aa13d0efd2f7caea872078bdf5d8a55a712f34d1a2f6e1b53e1ed789c3c"
+    },
+    {
+      "name": "Edge朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/tts/edge-read-aloud.lua",
+      "hash": "3422ea2493ef7e6747770d0774535b515e130be89bbddb1dd43b13374d5d8136"
+    },
+    {
+      "name": "思必驰朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/tts/aispeech.lua",
+      "hash": "11d33c7b7ed10f6f41cab00948bd013837f4260cb02869d6e5df1d2c5f0484a0"
+    },
+    {
+      "name": "Google翻译",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/tts/google-translate.lua",
+      "hash": "42a6c547d95b80b101331415f7b492fb13422c3af39a010dddd2e30b20c1a568"
+    },
+    {
+      "name": "Gemini朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/tts/gemini-tts.lua",
+      "hash": "dfcfcca1aa2e619c9dd404e6207aa26f49a0f0a5777ab801185a850d46b8f94f"
+    },
+    {
+      "name": "火山翻译朗读",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/tts/volc-translate.lua",
+      "hash": "3246762a1fbb0635bc30a15d378bd6b45fdc72bca348f60bdd132a8d59cfa0d2"
+    },
+    {
+      "name": "WebDAV",
+      "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/general/storage/webdav.lua",
+      "hash": "95b3e7e1faa2d632effec2d5d010923e19af571f05a22844e194472a658b0676"
+    }
+  ]
+}

@@ -364,5 +364,5 @@ return {
     },
     requires = {"http", "storage", "crypto", "json"},
     capabilities = {backup = backup, createLocation = true},
-    hooks = {settings = {list = settings, action = settings_action}},
+    actions = {list = settings, run = settings_action},
 }

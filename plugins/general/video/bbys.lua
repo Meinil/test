@@ -528,11 +528,9 @@ return {
         explore = browseResources,
         exploreSchema = exploreSchema,
     },
-    hooks = {
-        settings = {
-            list = settings,
-            action = invokeSettings,
-        },
-        test = test,
+    actions = {
+        list = settings,
+        run = invokeSettings,
     },
+    test = test,
 }

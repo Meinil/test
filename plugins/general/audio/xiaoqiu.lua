@@ -321,7 +321,5 @@ return {
         chapterList = listResourceChapters,
         chapterContent = chapterContent,
     },
-    hooks = {
-        test = test,
-    },
+    test = test,
 }

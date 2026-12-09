@@ -674,11 +674,9 @@ return {
         explore = browse,
         exploreSchema = exploreSchema,
     },
-    hooks = {
-        settings = {
-            list = settings,
-            action = saveSite,
-        },
-        test = test,
+    actions = {
+        list = settings,
+        run = saveSite,
     },
+    test = test,
 }

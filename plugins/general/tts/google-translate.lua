@@ -258,7 +258,5 @@ return {
         voices = voices,
         synthesize = synthesize,
     },
-    hooks = {
-        test = test,
-    },
+    test = test,
 }

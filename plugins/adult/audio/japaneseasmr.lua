@@ -5,7 +5,6 @@ local DEFAULT_HEADERS = {
     ["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     ["Accept-Language"] = "ja,en;q=0.9,zh;q=0.8",
 }
-local PENDING_BROWSER_KEY = "japaneseasmr:pending"
 
 -- ============================================================
 -- 工具(全部 local,且定义顺序在调用方之前)
@@ -35,7 +34,7 @@ local function requiresBrowserAuth(response)
     local html = tostring(response and response.body or ""):lower()
     return html:find("cf%-challenge") ~= nil
         or html:find("cf%-chl%-") ~= nil
-        or html:find("cloudflare", 1, true) ~= nil
+        or html:find("/cdn-cgi/challenge-platform/", 1, true) ~= nil
         or html:find("just a moment", 1, true) ~= nil
 end
 
@@ -72,21 +71,9 @@ local function httpGet(path)
     -- 允许传入绝对 URL(详情页 <a href>);否则按相对路径拼 BASE
     local target = (tostring(path or ""):match("^https?://")) and path or (BASE .. path)
 
-    if trim(lime.storage.get(PENDING_BROWSER_KEY)) == target then
-        local replay = openBrowserChallenge(target)
-        lime.storage.remove(PENDING_BROWSER_KEY)
-        if not replay or replay.status < 200 or replay.status >= 300 then
-            return nil, { code = 2006, message = "JapaneseASMR 浏览器请求失败：HTTP " .. tostring(replay and replay.status or 0) }
-        end
-        if not replay.body or replay.body == "" then return nil, { code = 2007, message = "JapaneseASMR 响应正文为空" } end
-        return replay.body
-    end
-
     local response = lime.http.get(target, headers)
     if requiresBrowserAuth(response) then
-        lime.storage.set(PENDING_BROWSER_KEY, target)
         response = openBrowserChallenge(target)
-        lime.storage.remove(PENDING_BROWSER_KEY)
     end
     if not response or response.status < 200 or response.status >= 300 then
         return nil, { code = 2006, message = "JapaneseASMR 请求失败：HTTP " .. tostring(response and response.status or 0) }
@@ -620,7 +607,7 @@ return {
         homepage = "https://japaneseasmr.com",
         logo = "https://japaneseasmr.com/favicon.ico",
     },
-    requires = { "browser", "dom", "http", "log", "storage", "time" },
+    requires = { "browser", "dom", "http", "log", "time" },
 
     capabilities = {
 

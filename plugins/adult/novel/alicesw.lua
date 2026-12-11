@@ -55,7 +55,7 @@ local SOURCES = {
     { field = "all", label = "全部" },
     { field = "original", label = "原创" },
 }
-local PUBLICATION_STATUS = { published = 1, serializing = 1, completed = 2 }
+local PUBLICATION_STATUS = { published = 2, serializing = 2, completed = 4 }
 
 local function siteOrigin()
     local saved = lime.storage.get(SITE_KEY)

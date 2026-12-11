@@ -168,13 +168,13 @@ local function coverFromBookUrl(bookUrl)
     return BASE .. "/files/article/image/" .. prefix .. "/" .. id .. "/" .. id .. "s.jpg"
 end
 
---- 发行状态映射（0未知、1连载、2完结、3暂停、4终止）。
+--- 来源声明的发行状态（0未知、1预告、2连载、3暂停、4完结、5终止）。
 local function publicationStatus(statusText)
     local text = trim(statusText)
-    if text == "连载中" or text == "更新中" then return 1 end
-    if text == "已完结" or text == "完结" or text == "已完成" then return 2 end
+    if text == "连载中" or text == "更新中" then return 2 end
+    if text == "已完结" or text == "完结" or text == "已完成" then return 4 end
     if text == "暂停更新" or text == "暂停" then return 3 end
-    if text == "太监" or text == "已断更" then return 4 end
+    if text == "太监" or text == "已断更" then return 5 end
     return 0
 end
 

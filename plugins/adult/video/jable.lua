@@ -6,7 +6,6 @@ local HEADERS = {
     ["Accept-Language"] = "zh-TW,zh;q=0.9,en;q=0.8",
     ["Referer"] = BASE .. "/",
 }
-local PENDING_BROWSER_KEY = "jable:pending"
 local TZ_OFFSET = 8 * 60 * 60
 
 local AJAX_BLOCKS = {
@@ -82,7 +81,7 @@ local function requiresBrowserAuth(response)
     local body = tostring(response and response.body or ""):lower()
     return body:find("cf%-challenge") ~= nil
         or body:find("cf%-chl%-") ~= nil
-        or body:find("cloudflare", 1, true) ~= nil
+        or body:find("/cdn-cgi/challenge-platform/", 1, true) ~= nil
         or body:find("just a moment", 1, true) ~= nil
 end
 
@@ -113,20 +112,9 @@ local function openBrowserChallenge(url)
 end
 
 local function getPage(url)
-    if trim(lime.storage.get(PENDING_BROWSER_KEY)) == url then
-        local replay = openBrowserChallenge(url)
-        lime.storage.remove(PENDING_BROWSER_KEY)
-        if replay.status < 200 or replay.status >= 300 then
-            error({ code = 2006, message = "Jable 浏览器请求失败: HTTP " .. tostring(replay.status) })
-        end
-        return replay.body
-    end
-
     local response = lime.http.get(url, HEADERS)
     if requiresBrowserAuth(response) then
-        lime.storage.set(PENDING_BROWSER_KEY, url)
         response = openBrowserChallenge(url)
-        lime.storage.remove(PENDING_BROWSER_KEY)
     end
     if response.status < 200 or response.status >= 300 then
         error({ code = 2006, message = "Jable 请求失败: HTTP " .. tostring(response.status) })
@@ -505,7 +493,7 @@ return {
         homepage = "https://jable.tv",
         logo = "https://jable.tv/favicon.ico",
     },
-    requires = { "browser", "crypto", "dom", "http", "storage", "time" },
+    requires = { "browser", "crypto", "dom", "http", "time" },
 
     capabilities = {
 

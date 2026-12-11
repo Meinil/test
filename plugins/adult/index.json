@@ -7,7 +7,7 @@
     {
       "name": "japaneseasmr",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/adult/audio/japaneseasmr.lua",
-      "hash": "e1da0d01ee1dcfb21da521f8e6c0437db7ab48a37052cdbe3964b2332150d6a5"
+      "hash": "91093eeadff5454848a1ffce709bc6d06718bda3bdf85615538e36d5082d0104"
     },
     {
       "name": "r18.pro 音频",
@@ -22,12 +22,12 @@
     {
       "name": "爱丽丝书屋",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/adult/novel/alicesw.lua",
-      "hash": "9d6615c51a16e9629742eada52b34a0b03ac5feeabc628c9e81e6577a2723881"
+      "hash": "e82f14ddeb04da23f5ff199e7ea4e8c370c299e50335e7491a903a236cd3bc74"
     },
     {
       "name": "Jable TV",
       "sourceUrl": "https://raw.githubusercontent.com/Meinil/test/refs/heads/main/plugins/adult/video/jable.lua",
-      "hash": "ef336997850f08ddf5e1c1cc4db0b92322e4ff6e31b057ad7ff88ef564c3a392"
+      "hash": "0c1035eed9ba484750106512645cbec37b01e76ab2e00ed7b052d2cdea92ecc1"
     },
     {
       "name": "r18.pro 视频",
